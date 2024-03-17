@@ -33,7 +33,7 @@ body {
 .logotipo{
     width: 90px;
     height: 90px;
-    background-image: url(/cover-display-master/imagenes/logotipo.jpg); 
+    background-image: url(/imagenes/logotipo.jpg); 
     background-size: cover;
     left: 100px;
     top: 3px;
