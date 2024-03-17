@@ -37,7 +37,7 @@ body {
     background-size: cover;
     left: 100px;
     top: 3px;
-    position: relative;
+    position: a;
     z-index: 3;
     float: left;
     border-radius: 10px;
