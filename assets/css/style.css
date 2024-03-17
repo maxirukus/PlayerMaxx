@@ -33,11 +33,11 @@ body {
 .logotipo{
     width: 90px;
     height: 90px;
-    background-image: url(imagenes/logotipo.jpg); 
+    background-image: url("imagenes/logotipo.jpg");
     background-size: cover;
     left: 100px;
     top: 3px;
-    position: a;
+    position: relative;
     z-index: 3;
     float: left;
     border-radius: 10px;
