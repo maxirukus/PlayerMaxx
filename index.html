@@ -131,7 +131,7 @@
         if (!$("label[for='url']").hasClass("active")) {
             $("label[for='url']").addClass("active")
         }
-        let url = "https://playermaxx.pages.dev/cover-display-master/cover.html?station=" + $("#station").val() + "&width=" + $("#width").val();
+        let url = "https://playermaxx.pages.dev/cover.html?station=" + $("#station").val() + "&width=" + $("#width").val();
         if (!($("#height").val() == null || $("#station").val() == 0 || $("#height").val() == "")) {
             url = url + "&height=" + $("#height").val()
         }
