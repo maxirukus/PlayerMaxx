@@ -32,7 +32,13 @@
     
 <img id="image2"src="" alt="">
 
-<div id="api_lfm_currentsong"></div>
+ <div id="api_lfm_current_song1">Loading...</div>
+<script type="text/html" id="current_song_template1" charset="utf-8">
+<%= "" + this.artist.name + " - " + this.title %>
+</script> 
+<script type="text/javascript" charset="utf-8"> laut.fm.station('onlyhitsradio') 
+.current_song({container:'api_lfm_current_song1', template:'current_song_template1'}, true);
+</script>
 
 <div class="play-pause">
     <button class="btn-play" onclick="togglePlay()"><i id="playerButton" class="fa fa-play"></i> <span
