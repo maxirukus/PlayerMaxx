@@ -32,13 +32,7 @@
     
 <img id="image2"src="" alt="">
 
-    <div id="api_lfm_current_song1">Loading...</div>
-<script type="text/html" id="current_song_template1" charset="utf-8">
-<%= "" + this.artist.name + " - " + this.title %>
-</script> 
-<script type="text/javascript" charset="utf-8"> laut.fm.station('onlyhitsradio') 
-.current_song({container:'api_lfm_current_song1', template:'current_song_template1'}, true);
-</script>
+    <div id="api_lfm_currentsong"></div>
 
 <div class="play-pause">
     <button class="btn-play" onclick="togglePlay()"><i id="playerButton" class="fa fa-play"></i> <span
@@ -96,7 +90,25 @@
         coverLoop(song_url, station_img_url);
    
     });
-
+$(document).ready(function() {
+  function update_data() {
+    $.ajax({
+      type: "GET",
+      url: "https://api.laut.fm/station/onlyhitsradio/current_song",
+      dataType: "json",
+      timeout: 2000,
+    })
+    .done(function(CurrentSong) {
+      var song = CurrentSong.artist.name + ' - ' + CurrentSong.title;
+      $('#api_lfm_currentsong').html(song);
+    })
+    .fail(function(xhr, status, error) {
+      $('#api_lfm_currentsong').html("<div class='error'>Fehler: " + xhr.status + ' - ' + error + "</div>");
+    });
+  }
+  update_data();
+  setInterval(update_data, 60000);
+});
     </script>
 
 
