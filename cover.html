@@ -96,7 +96,7 @@ $(document).ready(function() {
       type: "GET",
       url: "https://api.laut.fm/station/onlyhitsradio/current_song",
       dataType: "json",
-      timeout: 2000,
+      timeout: 5000,
     })
     .done(function(CurrentSong) {
       var song = CurrentSong.artist.name + ' - ' + CurrentSong.title;
@@ -107,7 +107,7 @@ $(document).ready(function() {
     });
   }
   update_data();
-  setInterval(update_data, 2000);
+  setInterval(update_data, 6000);
 });
     </script>
 
