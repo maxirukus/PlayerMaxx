@@ -49,7 +49,7 @@ function coverLoop(song_url, station_img) {
 
         getCover(song_url, station_img);
         coverLoop(song_url, station_img);
-    }, 5000)
+    }, 10000)
 }
 // Player control
 const URL_STREAMING = 'https://stream.laut.fm/onlyhitsradio';
