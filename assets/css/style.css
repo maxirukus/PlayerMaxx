@@ -142,10 +142,7 @@ margin: auto;
     margin-bottom: 20px;
   }
 .btn-play:focus {outline:0;}
-.btn-play:hover {
-   color: white;
-   background-color: red;
-}
+
 
 .volume-control {
     width: 340px;
