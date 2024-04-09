@@ -1,88 +1,84 @@
 
 
- * {
-    Arriba: 0píxeles;
-    margen: 0píxeles;
-    Color: #FFFFFF;
-    texto alineado: centro;
-    Familia tipográfica: 'Abierto sin', Sin Serifa;
+* {
+    top: 0px;
+    margin: 0px;
+    color: #ffffff;
+    text-align: center;
+    font-family: 'Open Sans', sans-serif;
 
 }
 
-HTML {
-    Altura:100%;
+html {
+    height:100%;
 }
-Cuerpo {
-    Mostrar: doblar;
-    flujo flexible: fila;
-    justificar-contenido: centro;
+body {
+    display: flex;
+    flex-flow: row;
+    justify-content: center;
 
 
 }
 
-.Menú{
-    Ancho: 40%;
-    Altura: 100píxeles;
-    fondo: gradiente lineal(92.45tú,rgba(0,0,0,.9) 35.62%,Transparente 96.35%);
-    Posición: absoluto;
-    índice z: 2;
-    izquierda: 0píxeles;
+.menu{
+    width: 40%;
+    height: 100px;
+    background: linear-gradient(92.45deg,rgba(0,0,0,.9) 35.62%,transparent 96.35%);
+    position: absolute;
+    z-index: 2;
+    left: 0px;
  
 
 }
 .logotipo{
-    Ancho: 90píxeles;
-    Altura: 90píxeles;
- 
-    tamaño de fondo: cubrir;
-    izquierda: 100píxeles;
-    Arriba: 3píxeles;
-    Posición: relativo;
-    índice z: 3;
-    flotar: izquierda;
-    radio-frontera: 10píxeles;
+    width: 90px;
+    height: 90px;
+    background-image: url("/imagenes/logotipo.jpg"); 
+    background-size: cover;
+    left: 100px;
+    top: 3px;
+    position: relative;
+    z-index: 3;
+    float: left;
+    border-radius: 10px;
   
    
  }
- .envase{
-    Ancho: 100%;
-    Altura: 100%;
-    Posición: absoluto;
-    índice z: 2;
+ .container{
+    width: 100%;
+    height: 100%;
+    position: absolute;
+    z-index: 2;
    
  }
-.portada de fondo{
-    ancho mínimo:  100%;
-    Altura mínima: 100%;
-    Posición: relativo;
-    índice z: 1;
+.background-cover{
+    min-width:  100%;
+    min-height: 100%;
+    position: relative;
+    z-index: 1;
 
 }
-.máscara-bg {
-    ancho mínimo: 100%;
-    Altura mínima: 100%;
-    Posición: absoluto;
-     color de fondo: rgba(0,0,0,0.1);
-    índice z: 2;
-}
+
 #api_lfm_currentsong{
-    Ancho: 100%;
-    Altura: auto;
-    peso de fuente: 800;
-    Color: Blanco;
-    tamaño de fuente: 30px;
-    Posición: relativo;
-    índice z: 2;
-    Arriba: 50px;
+    width: 100%;
+    height: auto;
+    font-weight: 800;
+    color: white;
+    -webkit-text-stroke-width: 1px;
+    -webkit-text-stroke-color: black;
+    font-size: 30px;
+    position: relative;
+    z-index: 2;
+    top: 50px;
 
  
 
 }
   #image{
-    altura mínima: 100%;
-    Ancho mínimo: 100%;
+    min-height: 100%;
+    min-width: 100%;
     position: relative;
-    Posición: fixed;
+    position: fixed;
     background-size: cover;
     background-position: center 20%;
     filter: blur(20px);
@@ -103,7 +99,7 @@ Cuerpo {
     box-shadow: 0px 5px 10px 3px rgba(0, 0, 0, 0.4);
     border-radius: 10px;
     margin: auto;
-    Arriba: 30px;
+    top: 30px;
 }
  .play-pause {
     width: 100%;
@@ -120,7 +116,10 @@ Cuerpo {
     
     color: black;
 }
-
+#buttonPlay:hover{
+    
+    color: white;
+}
 #playerButton {
 color: black;
 font-size: 35px;
@@ -129,7 +128,7 @@ margin: auto;
 #playerButton:hover{
     color: white;
 }
-.reproducir-pausar yo {
+.play-pause i {
     cursor: pointer;
 }
 .btn-play {
@@ -141,11 +140,14 @@ margin: auto;
     background: white;
     margin-top: 35px;
     margin-bottom: 20px;
-    color: black;
   }
+.btn-play:focus {outline:0;}
+.btn-play:hover {
+   color: white;
+   background-color: red;
+}
 
-
-.control del volumen {
+.volume-control {
     width: 340px;
     position: relative;
     z-index: 3;
@@ -161,12 +163,13 @@ margin: auto;
 }
 #volume{
     width: 300px;
-    Posición: relative;
+    position: relative;
     top: 10px;
 }
-.porcentaje-volumen{
+.percentual-volume{
     margin-top: 20px;
 }
+
 
 @media only screen and (max-width: 1024px) and (min-width: 821px) {  
 .container{
@@ -175,7 +178,7 @@ margin: auto;
 }  
   
  
-@media only screen y (max-width: 821px) and (min-width: 621px) {  
+@media only screen and (max-width: 821px) and (min-width: 621px) {  
     .menu{
         width: 60%;
     }
@@ -198,19 +201,15 @@ margin: auto;
 
 @media only screen and (max-width: 500px) and (min-width: 341px) {  
     .menu{
-        Ancho: 100%;
+        width: 100%;
     }
     .container{
         padding-top: 100px;
     } 
-#api_lfm_currentsong{
-font-size:20px;
-}
-
 }  
   
 
-@media only screen y (max-width: 340px) and (min-width: 5px)  {  
+@media only screen and (max-width: 340px) and (min-width: 5px)  {  
     .menu{
         width: 100%;
         
