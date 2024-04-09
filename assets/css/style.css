@@ -147,7 +147,10 @@ margin: auto;
   }
 .btn-play:focus {outline:0;}
 
-
+.btn-play:hover {
+    box-shadow: 1px 5px #30303022;
+    transform: scale(1.1);
+}
 .volume-control {
     width: 340px;
     position: relative;
