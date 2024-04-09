@@ -70,17 +70,17 @@ Cuerpo {
     Altura: auto;
     peso de fuente: 800;
     Color: Blanco;
-    font-size: 30px;
-    Posición: relative;
+    tamaño de fuente: 30px;
+    Posición: relativo;
     índice z: 2;
-    top: 50px;
+    Arriba: 50px;
 
  
 
 }
   #image{
     altura mínima: 100%;
-    min-width: 100%;
+    Ancho mínimo: 100%;
     position: relative;
     Posición: fixed;
     background-size: cover;
