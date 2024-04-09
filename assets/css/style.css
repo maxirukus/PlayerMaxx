@@ -64,8 +64,6 @@ body {
     height: auto;
     font-weight: 800;
     color: white;
-    -webkit-text-stroke-width: 1px;
-    -webkit-text-stroke-color: black;
     font-size: 30px;
     position: relative;
     z-index: 2;
