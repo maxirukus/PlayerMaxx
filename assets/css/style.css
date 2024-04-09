@@ -120,10 +120,7 @@ Cuerpo {
     
     color: black;
 }
-#buttonPlay:hover{
-    
-    color: white;
-}
+
 #playerButton {
 color: black;
 font-size: 35px;
@@ -146,12 +143,7 @@ margin: auto;
     margin-bottom: 20px;
     color: black;
   }
-.btn-play:focus {outline:0;}
-.btn-play:hover {
-    box-shadow: 1px 5px #30303022;
-    transform: scale(1.1);
-    color; rojo;
-}
+
 
 .control del volumen {
     width: 340px;
