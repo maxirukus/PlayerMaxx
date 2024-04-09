@@ -62,7 +62,7 @@ Cuerpo {
     ancho mínimo: 100%;
     Altura mínima: 100%;
     Posición: absoluto;
-     background-color: rgba(0,0,0,0.1);
+     color de fondo: rgba(0,0,0,0.1);
     índice z: 2;
 }
 #api_lfm_currentsong{
@@ -71,8 +71,8 @@ Cuerpo {
     peso de fuente: 800;
     Color: Blanco;
     font-size: 30px;
-    position: relative;
-    z-index: 2;
+    Posición: relative;
+    índice z: 2;
     top: 50px;
 
  
