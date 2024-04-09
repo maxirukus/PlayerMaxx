@@ -126,7 +126,7 @@ font-size: 35px;
 margin: auto;
 }
 #playerButton:hover{
-    color: white;
+    color: black;
 }
 .play-pause i {
     cursor: pointer;
