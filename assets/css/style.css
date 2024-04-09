@@ -19,7 +19,13 @@ body {
 
 
 }
-
+.bg-mask {
+    min-width: 100%;
+    min-height: 100%;
+    position: absolute;
+     background-color: rgba(0,0,0,0.0);
+    z-index: 2;
+}
 .menu{
     width: 40%;
     height: 100px;
