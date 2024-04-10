@@ -207,6 +207,9 @@ margin: auto;
     .container{
         padding-top: 100px;
     } 
+     .volume-control {
+        display:none;
+     }
 }  
   
 
@@ -222,4 +225,4 @@ margin: auto;
         display:none;
 } 
 
-
+}
