@@ -210,6 +210,9 @@ margin: auto;
      .volume-control {
         display:none;
      }
+    .btn-play{
+        margin-top:30px;
+    }
 }  
   
 
@@ -224,5 +227,7 @@ margin: auto;
     .volume-control {
         display:none;
 } 
-
+  .btn-play{
+        margin-top:30px;
+    }
 }
