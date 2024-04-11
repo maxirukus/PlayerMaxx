@@ -81,7 +81,7 @@ body {
   #image{
     min-height: 100%;
     min-width: 100%;
-    position: absolute;
+    position: relative;
     background-size: cover;
     background-position: center 20%;
     filter: blur(20px);
@@ -209,9 +209,7 @@ margin: auto;
      .volume-control {
         display:none;
      }
-    .btn-play{
-        margin-top:30px;
-    }
+  
 }  
   
 
@@ -226,7 +224,5 @@ margin: auto;
     .volume-control {
         display:none;
 } 
-  .btn-play{
-        margin-top:30px;
-    }
+ 
 }
