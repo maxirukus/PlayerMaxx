@@ -209,7 +209,9 @@ margin: auto;
      .volume-control {
         display:none;
      }
-  
+  #currentCoverArt{
+      font-size: 23px;
+  }
 }  
   
 
@@ -224,5 +226,8 @@ margin: auto;
     .volume-control {
         display:none;
 } 
+      #currentCoverArt{
+      font-size: 23px;
+  }
  
 }
