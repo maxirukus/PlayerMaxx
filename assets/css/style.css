@@ -229,5 +229,7 @@ margin: auto;
       #currentCoverArt{
       font-size: 23px;
   }
- 
+ .bg-mask {
+     width: 100%;
+ }
 }
