@@ -198,7 +198,9 @@ margin: auto;
     } 
   .btn-play{
       top; 30px;
-}  
+} 
+}
+    
   
 
 @media only screen and (max-width: 500px) and (min-width: 341px) {  
@@ -234,7 +236,5 @@ margin: auto;
  .bg-mask {
      width: 100%;
  }
-      .btn-play{
-      top; 30px;
-}  
+
 }
