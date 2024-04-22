@@ -196,6 +196,8 @@ margin: auto;
     .container{
         padding-top: 100px;
     } 
+  .btn-play{
+      top; 30px;
 }  
   
 
@@ -232,4 +234,7 @@ margin: auto;
  .bg-mask {
      width: 100%;
  }
+      .btn-play{
+      top; 30px;
+}  
 }
