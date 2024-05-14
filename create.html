@@ -121,7 +121,7 @@
         if (!$("label[for='url']").hasClass("active")) {
             $("label[for='url']").addClass("active")
         }
-        let url = "http://127.0.0.1:5500/PlayerMaxx-main/index.html?station=" + $("#station").val() + "&width=320" + $("#width").val();
+        let url = "https://playermaxx.pages.dev/index.html?station=" + $("#station").val() + "&width=320" + $("#width").val();
         if (!($("#height").val() == null || $("#station").val() == 0 || $("#height").val() == "")) {
             url = url + "&height=" + $("#height").val()
         }
