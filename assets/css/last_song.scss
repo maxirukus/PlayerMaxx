@@ -3,81 +3,81 @@ last_songs {
       padding-left: 0;
       padding-right: 0;
     }
-    .última canción {
-      altura mínima: 60px;
-      relleno: 8px 16px 8px 24px;
-      margen: 4px;
-      color de fondo: #fff;
-      radio del borde: 3px;
-      posiciónnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn: relativa;
+    .last_song {
+      min-height: 60px;
+      padding: 8px 16px 8px 24px;
+      margin: 4px;
+      background-color: #fff;
+      border-radius: 3px;
+      position: relative;
      
   
-      .cubrir {
-        posiciónnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn: absoluta;
-        izquierda: 0;
-        Arriba:0;
-        imagen {
-          posiciónnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn: relativa;
-          altura máxima: 60px;
-          radio del borde: 3px 0 0 3px;
+      .cover {
+        position: absolute;
+        left: 0;
+        top:0;
+        img {
+          position: relative;
+          max-height: 60px;
+          border-radius: 3px 0 0 3px;
         }
       }
   
       .track_nr {
-        ancho mínimo: 32px;
-        ancho máximo: 35px;
-        tamaño de fuente: 1rem;
-        altura de línea: 1,25 rem;
-        esquema: ninguno;
-        margen izquierdo: 0 !importante;
-        pantalla: bloque en línea! Importante;
-        visibilidad: visible !importante;
-        peso de fuente: 700;
+        min-width: 32px;
+        max-width: 35px;
+        font-size: 1rem;
+        line-height: 1.25rem;
+        outline: none;
+        margin-left: 0 !important;
+        display: inline-block !important;
+        visibility: visible !important;
+        font-weight: 700;
   
-        imagen {
-          altura máxima: 35px;
+        img {
+          max-height: 35px;
         }
       }
   
-      .portada + .song_wrapper {
-        margen izquierdo: 2,5rem;
+      .cover + .song_wrapper {
+        margin-left: 2.5rem;
       }
   
-      .envoltorio de canción {
-        crecimiento flexible: 1;
-        desbordamiento: oculto;
-        margen: 0;
-        relleno: 0;
-        borde: 0;
+      .song_wrapper {
+        flex-grow: 1;
+        overflow: hidden;
+        margin: 0;
+        padding: 0;
+        border: 0;
   
-        .último_texto {
-          espacio en blanco: ahorarap!importante;
-          desbordamiento: oculto! Importante;
-          desbordamiento de texto: puntos suspensivos! Importante;
-          relleno-derecha: 12px;
+        .last_text {
+          white-space: nowrap !important;
+          overflow: hidden !important;
+          text-overflow: ellipsis !important;
+          padding-right: 12px;
   
-          &.último_artista {
-            tamaño de fuente: 1rem;
-            altura de líqué: 1,25 movimiento rápido del ojo;
-            margen: 0 0 2pagíxeles;
-            peso de fuente: 700;
+          &.last_artist {
+            font-size: 1rem;
+            line-height: 1.25rem;
+            margin: 0 0 2px;
+            font-weight: 700;
           }
   
-          &.último_título {
-            tamaño de fuente: .875movimiento rápido del ojo;
-            altura de líqué: 1.125movimiento rápido del ojo;
-            margen: 0;
+          &.last_title {
+            font-size: .875rem;
+            line-height: 1.125rem;
+            margin: 0;
           }
         }
       }
-      .último_btn {
-        parte superior acolchada: 2pagíxeles;
-        margen superior: 4pagíxeles;
+      .last_btn {
+        padding-top: 2px;
+        margin-top: 4px;
         a{
-          Color: heredar;
+          color: inherit;
         }
         i {
-          tamaño de fuente: 1movimiento rápido del ojo;
+          font-size: 1rem;
         }
       }
     }
