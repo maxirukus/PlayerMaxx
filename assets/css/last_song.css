@@ -1,0 +1,73 @@
+#ultimas_canciones .col-4 {
+    relleno-izquierda: 0;
+    relleno-derecha: 0;
+  }
+  #ultimas_canciones .ultima_cancion {
+    altura mínima: 60px;
+    relleno: 8px 16px 8px 24px;
+    margen: 4px;
+    color de fondo: #fff;
+    radio del borde: 3px;
+    posición: relativa;
+  }
+  #ultimas_canciones .ultima_cancion .portada {
+    posición: absoluta;
+    izquierda: 0;
+    Arriba: 0;
+  }
+  #Últimas Canciones .Últimas Canciones .cover img {
+    posición: relativa;
+    altura máxima: 60px;
+    radio del borde: 3px 0 0 3px;
+  }
+  #últimas_canciones .última_canción .track_nr {
+    ancho mínimo: 32px;
+    ancho máximo: 35px;
+    tamaño de fuente: 1rem;
+    altura de línea: 1,25 rem;
+    esquema: ninguno;
+    margen izquierdo: 0 !importante;
+    pantalla: bloque en línea! Importante;
+    visibilidad: visible !importante;
+    peso de fuente: 700;
+  }
+  #Últimas Canciones .Últimas Canciones .track_nr img {
+    altura máxima: 35px;
+  }
+  #last_songs .last_song .cover + .song_wrapper {
+    margen izquierdo: 2,5rem;
+  }
+  #últimas_canciones .última_canción .song_wrapper {
+    crecimiento flexible: 1;
+    desbordamiento: oculto;
+    margen: 0;
+    relleno: 0;
+    borde: 0;
+  }
+  #últimas_canciones .última_canción .song_wrapper .último_texto {
+    espacio en blanco: ahorarap!importante;
+    desbordamiento: oculto! Importante;
+    desbordamiento de texto: puntos suspensivos! Importante;
+    relleno-derecha: 12pagar;
+  }
+  #últimas_canciones .última_canción .envoltorio de canción .último_texto.último_artista {
+    tamaño de fuente: 1movimiento rápido del ojo;
+    altura de línea: 1,25 rem;
+    margen: 0 0 2pagX;
+    peso de fuente: 700;
+  }
+  #últimas_canciones .última_canción .envoltorio de canción .último_texto.último_título {
+    tamaño de fuente: 0.875rem;
+    altura de línea: 1.125rem;
+    margen: 0;
+  }
+  #últimas_canciones .última_canción .última_btn {
+    parte superior acolchada: 2pagar;
+    margen superior: 4pagar;
+  }
+  #ultimas_canciones .last_song .last_btn a {
+    Color: heredar;
+  }
+  #ultimas_canciones .last_song .last_btn i {
+    tamaño de fuente: 1movimiento rápido del ojo;
+  }
