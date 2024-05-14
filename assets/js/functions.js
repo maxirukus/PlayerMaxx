@@ -1,4 +1,3 @@
-
 function $_GET(param) {
     var vars = {};
     window.location.href.replace( location.hash, '' ).replace(
@@ -15,7 +14,7 @@ function $_GET(param) {
 }
 
 function getItunesUrl(song, artist) {
-    return "https://itunes.apple.com/search?term=" + encodeURIComponent(artist) + "+" + encodeURIComponent(song) + "&entity=musicArtist&entity=musicTrack&media=music&limit=1";
+    return "https://itunes.apple.com/search?term=" + encodeURIComponent(artist) + "+" + encodeURIComponent(song) + "&entity=album&entity=musicArtist&entity=musicTrack&media=music&limit=1";
 }
 
 function getImageUrl(url, width, height) {
@@ -43,298 +42,100 @@ function getLiveStatus(json_song) {
     }
 }
 
-function coverLoop(song_url, station_img) {
+    
+function coverLoop(song_url, station_img,) {
     setTimeout(function () {
-
         getCover(song_url, station_img);
         coverLoop(song_url, station_img);
-    }, 2000)
+    }, 5000)
 }
+function setDisplayName(apiData) {
+    $("#api_lfm_display_name").html(apiData.display_name);}
+
+    function crawleLautApi(station_name) {
+        $.getJSON("https://api.laut.fm/station/" + station_name, function (data) {
+            setDisplayName(data);
+            changeFavicon(data);
+            createWebApp(data);
+            document.title = data.display_name.toUpperCase() + " - PLAYER";
+            station_info && setStationInformation(data);
+            current_show && setCurrentPlaylist(data);
+            next_show && setNextPlaylist(data);
+        });
+    }
+    function changeFavicon(apiData) {
+        document.head || (document.head = document.getElementsByTagName('head')[0]);
+        let link = document.createElement('link'),
+            oldLink = document.getElementById('dynamic-favicon');
+        link.id = 'dynamic-favicon';
+        link.rel = 'shortcut icon';
+        link.href = apiData.images.station;
+        if (oldLink) {
+            document.head.removeChild(oldLink);
+        }
+        document.head.appendChild(link);
+    }
+    function changeFavicon(apiData) {
+        document.head || (document.head = document.getElementsByTagName('head')[0]);
+        let link = document.createElement('link'),
+            oldLink = document.getElementById('dynamic-favicon');
+        link.id = 'dynamic-favicon';
+        link.rel = 'shortcut icon';
+        link.href = apiData.images.station;
+        if (oldLink) {
+            document.head.removeChild(oldLink);
+        }
+        document.head.appendChild(link);
+    }
+
+
+
 // Player control
-const URL_STREAMING = 'https://stream.laut.fm/onlyhitsradio';
-var audio = new Audio(URL_STREAMING);
 
-function Player() {
-    this.play = function () {
-        audio.play();
-
-        var defaultVolume = document.getElementById('volume').value;
-
-        if (typeof (Storage) !== 'undefined') {
-            if (localStorage.getItem('volume') !== null) {
-                audio.volume = intToDecimal(localStorage.getItem('volume'));
-            } else {
-                audio.volume = intToDecimal(defaultVolume);
-            }
-        } else {
-            audio.volume = intToDecimal(defaultVolume);
-        }
-        document.getElementById('volIndicator').innerHTML = defaultVolume;
-    };
-
-    this.pause = function () {
-        audio.pause();
-    };
-}
-
-// On play, change the button to pause
-audio.onplay = function () {
-    var botao = document.getElementById('playerButton');
-    var bplay = document.getElementById('buttonPlay');
-    if (botao.className === 'fa fa-play') {
-        botao.className = 'fa fa-pause';
-        bplay.firstChild.data = 'PAUSE';
-    }
-}
-
-// On pause, change the button to play
-audio.onpause = function () {
-    var botao = document.getElementById('playerButton');
-    var bplay = document.getElementById('buttonPlay');
-    if (botao.className === 'fa fa-pause') {
-        botao.className = 'fa fa-play';
-        bplay.firstChild.data = 'PLAY';
-    }
-}
-
-// Unmute when volume changed
-audio.onvolumechange = function () {
-    if (audio.volume > 0) {
-        audio.muted = false;
-    }
-}
-
-audio.onerror = function () {
-    var confirmacao = confirm('Stream Down / Network Error. \nClick OK to try again.');
-
-    if (confirmacao) {
-        window.location.reload();
-    }
-}
-
-document.getElementById('volume').oninput = function () {
-    audio.volume = intToDecimal(this.value);
-
-    var page = new Page();
-    page.changeVolumeIndicator(this.value);
-}
-
-function togglePlay() {
-    if (!audio.paused) {
-        audio.pause();
-    } else {
-        audio.load();
-        audio.play();
-    }
-}
-
-function volumeUp() {
-    var vol = audio.volume;
-    if(audio) {
-        if(audio.volume >= 0 && audio.volume < 1) {
-            audio.volume = (vol + .01).toFixed(2);
-        }
-    }
-}
-
-function volumeDown() {
-    var vol = audio.volume;
-    if(audio) {
-        if(audio.volume >= 0.01 && audio.volume <= 1) {
-            audio.volume = (vol - .01).toFixed(2);
-        }
-    }
-}
-
-function mute() {
-    if (!audio.muted) {
-        document.getElementById('volIndicator').innerHTML = 0;
-        document.getElementById('volume').value = 0;
-        audio.volume = 0;
-        audio.muted = true;
-    } else {
-        var localVolume = localStorage.getItem('volume');
-        document.getElementById('volIndicator').innerHTML = localVolume;
-        document.getElementById('volume').value = localVolume;
-        audio.volume = intToDecimal(localVolume);
-        audio.muted = false;
-    }
-}
-
-
-
-
-
-// Player control by keys
-document.addEventListener('keydown', function (k) {
-    var k = k || window.event;
-    var key = k.keyCode || k.which;
     
-    var slideVolume = document.getElementById('volume');
-
-    var page = new Page();
-
-    switch (key) {
-        // Arrow up
-        case 38:
-            volumeUp();
-            slideVolume.value = decimalToInt(audio.volume);
-            page.changeVolumeIndicator(decimalToInt(audio.volume));
-            break;
-        // Arrow down
-        case 40:
-            volumeDown();
-            slideVolume.value = decimalToInt(audio.volume);
-            page.changeVolumeIndicator(decimalToInt(audio.volume));
-            break;
-        // Spacebar
-        case 32:
-            togglePlay();
-            break;
-        // P
-        case 80:
-            togglePlay();
-            break;
-        // M
-        case 77:
-            mute();
-            break;
-        // 0
-        case 48:
-            audio.volume = 0;
-            slideVolume.value = 0;
-            page.changeVolumeIndicator(0);
-            break;
-        // 0 numeric keyboard
-        case 96:
-            audio.volume = 0;
-            slideVolume.value = 0;
-            page.changeVolumeIndicator(0);
-            break;
-        // 1
-        case 49:
-            audio.volume = .1;
-            slideVolume.value = 10;
-            page.changeVolumeIndicator(10);
-            break;
-        // 1 numeric key
-        case 97:
-            audio.volume = .1;
-            slideVolume.value = 10;
-            page.changeVolumeIndicator(10);
-            break;
-        // 2
-        case 50:
-            audio.volume = .2;
-            slideVolume.value = 20;
-            page.changeVolumeIndicator(20);
-            break;
-        // 2 numeric key
-        case 98:
-            audio.volume = .2;
-            slideVolume.value = 20;
-            page.changeVolumeIndicator(20);
-            break;
-        // 3
-        case 51:
-            audio.volume = .3;
-            slideVolume.value = 30;
-            page.changeVolumeIndicator(30);
-            break;
-        // 3 numeric key
-        case 99:
-            audio.volume = .3;
-            slideVolume.value = 30;
-            page.changeVolumeIndicator(30);
-            break;
-        // 4
-        case 52:
-            audio.volume = .4;
-            slideVolume.value = 40;
-            page.changeVolumeIndicator(40);
-            break;
-        // 4 numeric key
-        case 100:
-            audio.volume = .4;
-            slideVolume.value = 40;
-            page.changeVolumeIndicator(40);
-            break;
-        // 5
-        case 53:
-            audio.volume = .5;
-            slideVolume.value = 50;
-            page.changeVolumeIndicator(50);
-            break;
-        // 5 numeric key
-        case 101:
-            audio.volume = .5;
-            slideVolume.value = 50;
-            page.changeVolumeIndicator(50);
-            break;
-        // 6 
-        case 54:
-            audio.volume = .6;
-            slideVolume.value = 60;
-            page.changeVolumeIndicator(60);
-            break;
-        // 6 numeric key
-        case 102:
-            audio.volume = .6;
-            slideVolume.value = 60;
-            page.changeVolumeIndicator(60);
-            break;
-        // 7
-        case 55:
-            audio.volume = .7;
-            slideVolume.value = 70;
-            page.changeVolumeIndicator(70);
-            break;
-        // 7 numeric key
-        case 103:
-            audio.volume = .7;
-            slideVolume.value = 70;
-            page.changeVolumeIndicator(70);
-            break;
-        // 8
-        case 56:
-            audio.volume = .8;
-            slideVolume.value = 80;
-            page.changeVolumeIndicator(80);
-            break;
-        // 8 numeric key
-        case 104:
-            audio.volume = .8;
-            slideVolume.value = 80;
-            page.changeVolumeIndicator(80);
-            break;
-        // 9
-        case 57:
-            audio.volume = .9;
-            slideVolume.value = 90;
-            page.changeVolumeIndicator(90);
-            break;
-        // 9 numeric key
-        case 105:
-            audio.volume = .9;
-            slideVolume.value = 90;
-            page.changeVolumeIndicator(90);
-            break;
+function audiobtn(autoplay, station) {
+    let aud = $('audio')[0];
+    aud.src = 'https://stream.laut.fm/' + station;
+    aud.title = sender + ' - LIVE';
+    if (autoplay) {
+        aud.play();
+        $('.').removeClass('fa-play').addClass('fa-stop');
+        $('.icon.audio').removeClass('hidden');
     }
-});
+    $('.playbtn').on('click', function () {
+        if (aud.paused) {
+            aud.play();
+            $('.play-pause').removeClass('fa-play').addClass('fa-stop');
+            $('.icon.audio').removeClass('hidden');
 
-function intToDecimal(vol) {
-    return vol / 100;
+
+        } else {
+            aud.pause();
+            $('.play-pause').removeClass('fa-stop').addClass('fa-play');
+            $('.icon.audio').addClass('hidden');
+        }
+
+    })
+    $('.mutebtn').on('click', function(){
+        if (aud.muted == false) {
+            aud.muted = true;
+            $('.mute-unmute').removeClass('fa-volume-up');
+            $('.mute-unmute').addClass('fa-volume-mute');
+            $('.mute-unmute').addClass('muted');
+        }
+        else {
+            aud.muted = false;
+            $('.mute-unmute').removeClass('fa-volume-mute');
+            $('.mute-unmute').removeClass('muted');
+            $('.mute-unmute').addClass('fa-volume-up');
+        }
+    })
 }
-
-function decimalToInt(vol) {
-    return vol * 100;
-}
-
 function getCover(song_url, station_img) {
     $.getJSON(song_url, function (current) {
         getLiveStatus(current);
-        if (song_str != (current.title + " " + current.artist.name))  {
-            song_str = current.title + " " + current.artist.name
+        if (song_str != (current.title + "" + current.artist.name))  {
+            song_str = current.title + "" + current.artist.name
             $.getJSON(getItunesUrl(current.title, current.artist.name), function (song) {
                 let img_url;
                 if (song.resultCount === 0) {
@@ -349,6 +150,8 @@ function getCover(song_url, station_img) {
                 }
                 $("#image").attr("src", img_url).attr("alt", current.title + ", " + current.artist.name).attr("width", width).attr("height", height)
                 $("#image2").attr("src", img_url).attr("alt", current.title + ", " + current.artist.name).attr("width", width).attr("height", height)
+                $("#station_logo").attr("src", station_img).attr("alt").attr("width", width).attr("height", height)
+        
                 
             })
         }
@@ -356,7 +159,377 @@ function getCover(song_url, station_img) {
 }
 
 
+function $_GET(param) {
+    let vars = {};
+    window.location.href.replace(location.hash, '').replace(
+        /[?&]+([^=&]+)=?([^&]*)?/gi, // regexp
+        function (m, key, value) { // callback
+            vars[key] = value !== undefined ? value : '';
+        }
+    );
+
+    if (param) {
+        return vars[param] ? vars[param] : null;
+    }
+    return vars;
+}
+
+function handleApiError(_function) {
+    try{
+        _function;
+    } catch (e) {
+        console.error(e);
+    }
+}
+
+function setDisplayName(apiData) {
+    $("#api_lfm_display_name").html(apiData.display_name);
+}
+
+function setCurrentPlaylist(apiData) {
+    $("#show_start").html(apiData.current_playlist.hour);
+    $("#show_name").html(apiData.current_playlist.name);
+    $("#show_description").html(apiData.current_playlist.description);
+}
+
+function setNextPlaylist(apiData) {
+    $("#next_start").html(apiData.next_playlist.hour);
+    $("#next_name").html(apiData.next_playlist.name);
+    $("#next_description").html(apiData.next_playlist.description);
+}
+
+function setStationInformation(apiData) {
+    $("#station_logo").attr('src', apiData.images.station_640x640 || apiData.images.station_120x120);
+    $("#station_displayname").html(apiData.display_name);
+    $("#station_slogan").html(apiData.format);
+    $("#station_description").html(apiData.description);
+    handleApiError(apiData.third_parties.website ? $("#hp-link").attr('href', apiData.third_parties.website.url) : $("#hp-link").hide());
+    handleApiError(apiData.page_url ? $("#lfm-link").attr('href', apiData.page_url) : $("#lfm-link").hide());
+    handleApiError(apiData.third_parties.rss ? $("#rss-link").attr('href', apiData.third_parties.rss.url) : $("#rss-link").hide());
+    handleApiError(apiData.third_parties.facebook ? $("#fb-link").attr('href', apiData.third_parties.facebook.page) : $("#fb-link").hide());
+    handleApiError(apiData.third_parties.twitter ? $("#tw-link").attr('href', "https://twitter.com/" + apiData.third_parties.twitter.name) : $("#tw-link").hide());
+    handleApiError(apiData.third_parties.instagram ? $("#ig-link").attr('href', "https://instagram.com/" + apiData.third_parties.instagram.name) : $("#ig-link").hide());
+    handleApiError(apiData.third_parties.radiode ? $("#radiode-link").attr('href', apiData.third_parties.radiode.url): $("#radiode-link").hide());
+    handleApiError(apiData.third_parties.phonostar ? $("#phonostar-link").attr('href', apiData.third_parties.phonostar.url) : $("#phonostar-link").hide());
+    handleApiError(apiData.third_parties.tunein ? $("#tunein-link").attr('href', apiData.third_parties.tunein.url) : $("#tunein-link").hide());
+    handleApiError($("#m3u-link").attr('href', apiData.stream_url + ".m3u"));
+    handleApiError($("#pls-link").attr('href', apiData.stream_url + ".pls"));
+}
+
+function crawleLautApi(station_name) {
+    $.getJSON("https://api.laut.fm/station/" + station_name, function (data) {
+        setDisplayName(data);
+        changeFavicon(data);
+        createWebApp(data);
+        document.title = data.display_name.toUpperCase() + " - PLAYER";
+        station_info && setStationInformation(data);
+        current_show && setCurrentPlaylist(data);
+        next_show && setNextPlaylist(data);
+    });
+}
+
+function crawlePlaylist(station_name) {
+    $.getJSON("https://api.laut.fm/station/" + station_name, function (data) {
+        current_show && setCurrentPlaylist(data);
+        next_show && setNextPlaylist(data);
+    });
+}
+
+function changeFavicon(apiData) {
+    document.head || (document.head = document.getElementsByTagName('head')[0]);
+    let link = document.createElement('link'),
+        oldLink = document.getElementById('dynamic-favicon');
+    link.id = 'dynamic-favicon';
+    link.rel = 'shortcut icon';
+    link.href = apiData.images.station;
+    if (oldLink) {
+        document.head.removeChild(oldLink);
+    }
+    document.head.appendChild(link);
+}
+
+function createWebApp(apiData) {
+    document.head || (document.head = document.getElementsByTagName('head')[0]);
+    let link1 = document.createElement('link'),
+        oldLink1 = document.getElementById('dynamic-webapp-1');
+    link1.id = 'dynamic-webapp-1';
+    link1.rel = 'icon';
+    link1.type = 'image/png';
+    link1.size = '96x96';
+    link1.href = apiData.images.station_120x120;
+    if (oldLink1) {
+        document.head.removeChild(oldLink1);
+    }
+    document.head.appendChild(link1);
+
+    document.head || (document.head = document.getElementsByTagName('head')[0]);
+    let link2 = document.createElement('link'),
+        oldLink2 = document.getElementById('dynamic-webapp-2');
+    link2.id = 'dynamic-webapp-2';
+    link2.rel = 'icon';
+    link2.type = 'image/png';
+    link2.size = '32x32';
+    link2.href = apiData.images.station_80x80;
+    if (oldLink2) {
+        document.head.removeChild(oldLink2);
+    }
+    document.head.appendChild(link2);
+
+    document.head || (document.head = document.getElementsByTagName('head')[0]);
+    let link3 = document.createElement('meta'),
+        oldLink3 = document.getElementById('dynamic-webapp-3');
+    link3.id = 'dynamic-webapp-3';
+    link3.name = 'theme-color';
+    link3.content = '#' + color;
+    if (oldLink3) {
+        document.head.removeChild(oldLink3);
+    }
+    document.head.appendChild(link3);
+
+    document.head || (document.head = document.getElementsByTagName('head')[0]);
+    let link4 = document.createElement('link'),
+        oldLink4 = document.getElementById('dynamic-webapp-4');
+    link4.id = 'dynamic-webapp-4';
+    link4.rel = 'apple-touch-icon';
+    link4.size = '180x180';
+    link4.href = apiData.images.station;
+    if (oldLink4) {
+        document.head.removeChild(oldLink4);
+    }
+    document.head.appendChild(link4);
+
+    document.head || (document.head = document.getElementsByTagName('head')[0]);
+    let link5 = document.createElement('meta'),
+        oldLink5 = document.getElementById('dynamic-webapp-5');
+    link5.id = 'dynamic-webapp-5';
+    link5.name = 'msapplication-TileColor';
+    link5.content = '#' + color;
+    if (oldLink5) {
+        document.head.removeChild(oldLink5);
+    }
+    document.head.appendChild(link5);
+
+    document.head || (document.head = document.getElementsByTagName('head')[0]);
+    let link6 = document.createElement('meta'),
+        oldLink6 = document.getElementById('dynamic-webapp-6');
+    link6.id = 'dynamic-webapp-6';
+    link6.name = 'msapplication-TileImage';
+    link6.content = apiData.images.station;
+    if (oldLink6) {
+        document.head.removeChild(oldLink6);
+    }
+    document.head.appendChild(link6);
+
+    document.head || (document.head = document.getElementsByTagName('head')[0]);
+    let link7 = document.createElement('link'),
+        oldLink7 = document.getElementById('dynamic-webapp-7');
+    link7.id = 'dynamic-webapp-7';
+    link7.rel = 'shortcut icon';
+    link7.sizes = '1024x1024';
+    link7.href = apiData.images.station_640x640;
+    if (oldLink7) {
+        document.head.removeChild(oldLink7);
+    }
+    document.head.appendChild(link7);
+}
+
+function getSong(station_name) {
+    $.getJSON("https://api.laut.fm/station/" + station_name + "/current_song", function (current) {
+        if (song_str !== (current.title + " " + current.artist.name)) {
+            song_str = current.title + " " + current.artist.name;
+            $("#api_lfm_current_song1").html("<b>" + current.artist.name + "</b>"+ "<br>" +  current.title);
+            
+         
+
+        }
+    })
+}
+
+function getWidth() {
+    let wrapper = $("#nowplaying").width();
+    let playing = $("#api_lfm_display_name").width() + $("#nowplaying span").width();
+    $("#api_lfm_current_song1").width(wrapper - playing);
+}
+
+function audiobtn(autoplay, station) {
+    let aud = $('audio')[0];
+    aud.src = 'https://stream.laut.fm/' + station;
+    aud.title = sender + ' - LIVE';
+    if (autoplay) {
+        aud.play();
+        $('.play-pause').removeClass('fa-play').addClass('fa-stop');
+        $('.icon.audio').removeClass('hidden');
+    }
+    $('.playbtn').on('click', function () {
+        if (aud.paused) {
+            aud.play();
+            $('.play-pause').removeClass('fa-play').addClass('fa-stop');
+            $('.icon.audio').removeClass('hidden');
+
+
+        } else {
+            aud.pause();
+            $('.play-pause').removeClass('fa-stop').addClass('fa-play');
+            $('.icon.audio').addClass('hidden');
+        }
+
+    })
+    $('.mutebtn').on('click', function(){
+        if (aud.muted == false) {
+            aud.muted = true;
+            $('.mute-unmute').removeClass('fa-volume-up');
+            $('.mute-unmute').addClass('fa-volume-mute');
+            $('.mute-unmute').addClass('muted');
+        }
+        else {
+            aud.muted = false;
+            $('.mute-unmute').removeClass('fa-volume-mute');
+            $('.mute-unmute').removeClass('muted');
+            $('.mute-unmute').addClass('fa-volume-up');
+        }
+    })
+}
+
+window.setInterval(CheckPlayerState, 5000);
+
+function CheckPlayerState() {
+    let aud = $('audio')[0];
+    if (aud.paused) {
+    } else {
+        updateMetadata();
+    }
+}
+
+function updateMetadata() {
+    $.getJSON("https://api.laut.fm/station/" + station + "/current_song", function (current) {
+        let npartist = current.artist.name;
+        let nptitle = current.title;
+        navigator.mediaSession.metadata = new MediaMetadata({
+            title: nptitle,
+            artist: npartist,
+        });
+        $.getJSON("https://api.laut.fm/station/" + station , function (apiData) {
+            navigator.mediaSession.metadata = new MediaMetadata({
+                title: nptitle,
+                artist: npartist,
+                 album: apiData.display_name.toUpperCase(),
+                 artwork: [
+                 {src: apiData.images.station_80x80, sizes: "80x80"},
+                 {src: apiData.images.station_120x120, sizes: "120x120"},
+                 {src: apiData.images.station_640x640, sizes: "640x640"}
+                ]
+            });
+        })
+    })
+}
 
 
 
-    
+
+
+
+function appendTemplate(append_selector, track_nr, artist, title, jingle = false, cover = false) {
+    let template;
+    !cover ? template = "#song_detailed" : template = "#song_detailed_cover";
+    let appended = $(append_selector).append(
+        $(template).html()
+            .replace("{{track_nr}}", track_nr)
+            .replace("{{artist}}", artist)
+            .replace("{{title}}", title)
+    );
+    !cover ? void .0 : appended.find('[src*="{{cover}}"]').each(function () {
+        $(this).attr("src", cover);
+    });
+    replaceInPopover(appended, {artist: artist, title: title, jingle: jingle});
+}
+
+function prependTemplate(prepend_selector, track_nr, artist, title, jingle = false, cover = false) {
+    let template;
+    !cover ? template = "#song_detailed" : template = "#song_detailed_cover";
+    let prepended = $(prepend_selector).prepend(
+        $(template).html()
+            .replace("{{track_nr}}", track_nr)
+            .replace("{{artist}}", artist)
+            .replace("{{title}}", title)
+    );
+    !cover ? void .0 : prepended.find('[src*="{{cover}}"]').each(function () {
+        $(this).attr("src", cover)
+    });
+    replaceInPopover(prepended, {artist: artist, title: title, jingle: jingle});
+}
+
+function replaceInPopover(DOMElement, data) {
+    DOMElement.find('[title*="{{artist}}"]').each(function () {
+        $(this).attr("title", data.artist)
+    });
+    DOMElement.find('[data-content*="{{title}}"]').each(function () {
+        badges && (data.jingle ? data.title += '<br /><span class="badge badge-pill badge-info">Jingle</span>' : data.title += '<br /><span class="badge badge-pill badge-danger">Musik</span>');
+        $(this).attr("data-content", data.title)
+    });
+}
+
+
+function getImageUrl(url, width, height) {
+    let imageUrl = url.substring(0, url.lastIndexOf('/')) + '/' + width + "x" + height + ".jpg";
+    return imageUrl.replace(/^(http):\/\//gi, "https://")
+}
+
+function load_last_songs_fully(station_name) {
+    $.getJSON("https://api.laut.fm/station/" + station_name + "/last_songs", function (full_data) {
+        last_song_data_cache = full_data.slice(0);
+        full_data.shift();
+        for (const [key, value] of Object.entries(full_data)) {
+            if (cover) {
+                $.getJSON(getItunesUrl(value.artist.name, value.title), function (iTunesData) {
+                    let img_url;
+                    iTunesData.resultCount === 0 ? img_url = $("#station_logo").attr('src') : img_url = getImageUrl(iTunesData.results[0].artworkUrl100, 70, 70);
+                    appendTemplate("#song_row", parseInt(key, 10) + 1, value.artist.name, value.title, value.type === "jingle", img_url);
+                }).fail(function () {
+                    appendTemplate("#song_row", parseInt(key, 10) + 1, value.artist.name, value.title, value.type === "jingle", $("#station_logo").attr('src'));
+                });
+            } else {
+                appendTemplate("#song_row", parseInt(key, 10) + 1, value.artist.name, value.title, value.type === "jingle");
+            }
+        }
+    });
+    $('[data-toggle="popover"]').popover({
+        trigger: 'focus',
+        html: true
+    })
+}
+
+function load_last_song(station_name) {
+    $.getJSON("https://api.laut.fm/station/" + station_name + "/last_songs", function (part_data) {
+        if (JSON.stringify(last_song_data_cache) !== JSON.stringify(part_data)) {
+            last_song_data_cache = part_data.slice(0);
+            part_data.shift();
+            $("#song_row div.col-md-4:last-child").remove();
+            !cover && $("#song_row").children().each(function () {
+                $(".track_nr", this).text(parseInt($(".track_nr", this).text(), 10) + 1);
+            });
+            if (cover) {
+                $.getJSON(getItunesUrl(part_data[0].artist.name, part_data[0].title), function (iTunesData) {
+                    let img_url;
+                    iTunesData.resultCount === 0 ? img_url = $("#station_logo").attr('src') : img_url = getImageUrl(iTunesData.results[0].artworkUrl100, 70, 70);
+                    prependTemplate("#song_row", 1, part_data[0].artist.name, part_data[0].title, part_data[0].type === "jingle", img_url);
+                }).fail(function () {
+                    prependTemplate("#song_row", 1, part_data[0].artist.name, part_data[0].title, part_data[0].type === "jingle", $("#station_logo").attr('src'));
+                });
+            } else {
+                prependTemplate("#song_row", 1, part_data[0].artist.name, part_data[0].title, part_data[0].type === "jingle");
+            }
+
+        }
+    });
+
+    $('[data-toggle="popover"]').popover({
+        trigger: 'focus',
+        html: true
+    })
+}
+
+
+
+
+
+
