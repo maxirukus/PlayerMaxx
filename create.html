@@ -3,218 +3,124 @@
 
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>index</title>
-    <link rel="stylesheet" type="text/css" href="./assets/css/style.css">
-    <link rel="stylesheet" type="text/css"
-        href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
-    <link rel="stylesheet" type="text/css" href="./assets/css/last_songs.scss">
-    <link rel="stylesheet" type="text/css" href="./assets/css/last_songs.css">
-    <!--WebApp Basics-->
-    <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black">c
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <title>Create</title>
+    <link rel="stylesheet" href="https://use.fontawesome.com/releases/v5.4.2/css/all.css">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/twitter-bootstrap/4.1.3/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/mdbootstrap/4.5.13/css/mdb.min.css" rel="stylesheet">
+    <link href="./assets/css/easy-autocomplete.min.css" type="text/css" rel="stylesheet">
+    <link href="./assets/css/style.min.css" rel="stylesheet" type="text/css">
 
 </head>
 
-<body>
-
-    <div class="background-cover">
-        <img id="cover-background" src="" alt="">
-        <div class="bg-mask"></div>
-    </div>
-    <div class="menu">
-        <img id="station_logo" src="" alt="station_logo" />
-        <div id="api_lfm_display_name"></div>
-    </div>
+<body class="d-flex flex-column justify-content-center bg-white">
     <div class="container">
-        <div class="live-rss">
-            <div id="live" class="hidden in">
-                <p><i class="fas fa-circle notLive"></i>&nbsp;&nbsp;<span><b>Off Live</b></span></p>
+        <div class="row">
+            <div class="col-12 text-center">
+                <h1 class="display-3"><strong>PLAYERMAXX</strong></h1>
+                <h3><b>For Laut.FM</b></h3>
             </div>
-            <div class="station_details_links">
-                <a class="social-link link-fb" id="fb-link" target="_blank"
-                    rel="external nofollow noopener noreferrer"><i class="fab fa-facebook-f"></i></a>
-                <a class="social-link link-tw" id="tw-link" target="_blank"
-                    rel="external nofollow noopener noreferrer"><i class="fa-brands fa-x-twitter fa-xl"></i></a>
-                <a class="social-link link-ig" id="ig-link" target="_blank"
-                    rel="external nofollow noopener noreferrer"><i class="fab fa-instagram"></i></a>
-            </div>
-        </div>
-        <div class="cover_central">
-            <img id="cover" src="" alt="">
-        </div>
-        <div id="nowplaying">
-            <div id="api_lfm_current_song1"></div>
-        </div>
-        <div class="player">
-            <button type="button" class="player-button playbtn btn-floating"><i
-                    class="fa play-pause fa-play"></i></button>
-            <button type="button" class="mute-button mutebtn btn-floating"><i
-                    class="fa mute-unmute fa-volume-up"></i></button>
-        </div>
-
-        <!-- Song history -->
-
-
-        <div id="last_songs">
-            <div class="row">
-                <div class="title_last_song col-12 mt-5 mt-md-4">
-                    <h4>RECENTLY PLAYED</h4>
+            <div style='width:100%; margin-bottom: 50px'></div>
+            <div class="col-12">
+                <div class="md-form">
+                    <input type="text" id="station" class="form-control" required>
+                    <label for="station">Station Name</label>
                 </div>
             </div>
-            <div id="song_row" class="row"></div>
-        </div>
-
-        <br />
-        <footer class="page-footer font-small grey text-center">
-            <p style="color: white; padding-top: 15px; margin-bottom: 2px;">This station is powered by:</p>
-            <a href="https://laut.fm/" rel="external nofollow noopener noreferrer">
-                <img src="image/lautfm.svg" style="height: 40px; margin-bottom: 20px; color: white;" alt="" />
-            </a>
-        </footer>
-
-        <audio class="live-player" id="audio"></audio>
-    </div>
+            <div style='width:100%; margin-bottom: 90px'></div>
 
 
-    <script src="./assets/js/jquery-3.7.1.min.js" type="text/javascript"></script>
-    <script src="./assets/js/functions.js" type="text/javascript"></script>
-    <script type="text/javascript" src="./assets/js/jquery.khan-shatyr.js"></script>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"
-        integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
-        integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz"
-        crossorigin="anonymous"></script>
-
-    <script>
-        let station = $_GET('station');
-        let station_url = "https://api.laut.fm/station/" + station;
-        let song_url = "https://api.laut.fm/station/" + station + "/current_song";
-        let show_onair = $_GET('onair');
-        let onair_display = $_GET('position');
-        let width = $_GET('width');
-        let height;
-        let station_img_url;
-
-        $('#live').css('width', width);
-
-        if (show_onair == 'true') {
-            $('#live').removeClass('hidden');
-            if (onair_display == 'bottom') {
-                $('#live').removeClass('in').addClass('bottom')
-            }
-        }
-
-
-        $.getJSON(station_url, function (station) {
-            station_img_url = station.images.station;
-
-            getCover(song_url, station_img_url);
-            coverLoop(song_url, station_img_url);
-
-        });
-
-
-        /* =========================
-             *  $_GET vars and checks
-             * ========================= */
-
-        color = $_GET('color') || '';
-
-        /* Boolean */
-        let badges = $_GET('badges')
-        station_info = $_GET('station_info') || true,
-            current_show = $_GET('current_show') || true,
-            next_show = $_GET('next_show') || true,
-            history = $_GET('history') || true,
-            autoplay = $_GET('autoplay') || false;
-        live = $_GET('position') || true;
-
-        /* $_GET vars checks and translation */
-
-        (autoplay == 'true' || autoplay == 'false') ? autoplay = (autoplay == 'true') : autoplay = false;
-
-
-        /* =========================
-         *  Other things
-         * ========================= */
-
-        /* Hide not wanted stuff from $_GET */
-
-        !next_show && $('#next_show').hide();
-        !station_info && $(function () { $('#station').hide(); $('#last_songs').css("margin-top", "5rem") });
-        !history && $('#last_songs').hide();
-
-        if (!current_show && !next_show) {
-            $("#playlist_wrapper").addClass("d-none");
-            $("#station_info").removeClass("col-md-5").addClass("col-md-9");
-        }
-
-        let root = document.documentElement,
-            sender = station.toUpperCase(),
-            last_song_data_cache,
-            song_str;
-        !station && $("#api_lfm_current_song1").html("<b>No Station Name given</b>");
-
-        function cycle() {
-            setTimeout(function () {
-                history && load_last_song(station);
-                $('[data-toggle="popover"]').popover({ trigger: 'focus' });
-                getSong(station);
-                crawlePlaylist(station);
-                cycle();
-            }, 2000);
-        }
-
-        $(document).ready(function () {
-            audiobtn(autoplay, station);
-            history && load_last_songs_fully(station);
-            crawleLautApi(station);
-            getSong(station);
-            getWidth();
-            $("#api_lfm_current_song1").khanShatyr({ delay: 2000, pause: 300, max_kerning: -0.05 }).css('color', 'white');
-            cycle();
-        });
-    </script>
-
-    <script type="text/template" id="song_detailed">
-    <div class="col-md-4">
-        <div class="last_song d-flex z-depth-1-half">
-            <span class="track_nr">{{track_nr}}</span>
-            <div class="song_wrapper">
-                <h4 class="last_text last_artist">
-                    {{artist}}
-                </h4>
-                <p class="last_text last_title">
-                    {{title}}
-                </p>
+            <div class="col-6 mx-auto" id="autoplay_wrapper">
+                <div class="custom-control custom-checkbox">
+                    <input type="checkbox" class="custom-control-input" id="autoplay">
+                    <label class="custom-control-label" for="autoplay">Autoplay on startup</label>
+                    <small id="autoplayHelper" class="form-text text-muted">
+                        On some browsers like Firefox, the browser itself blocks the autoplay of media.
+                    </small>
+                </div>
             </div>
-            <div class="last_btn">
-                <a tabindex="0" role="button" data-toggle="popover" data-trigger="focus" title="{{artist}}" data-content="{{title}}">
-                    <i class="fas fa-ellipsis-h"></i>
-                </a>
+
+        </div>
+        <div style='width:100%; margin-bottom: 90px'></div>
+
+        <div class="row">
+            <div class="col-12">
+                <div class="md-form input-group">
+                    <input type="text" id="url" class="form-control" readonly>
+                    <label for="url" class="active">Player URL</label>
+                    <div class="input-group-append">
+                        <a id="url_href" href="#" class="input-group-text md-addon" target="_blank">
+                            <i class="fas fa-external-link-square-alt"></i>
+                        </a>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
-</script>
-    <script type="text/template" id="song_detailed_cover">
-    <div class="col-md-4">
-        <div class="last_song d-flex z-depth-1-half">
-            <span class="cover"><img src="{{cover}}" alt=""></span>
-            <div class="song_wrapper">
-                <h4 class="last_text last_artist">
-                    {{artist}}
-                </h4>
-                <p class="last_text last_title">
-                    {{title}}
-                </p>
-            </div>
-        </div>
-    </div>
-</script>
+    <p class="col-12 text-center ">The artworks get loaded from <b>itunes.apple.com</b> directly in the clients browser.
+        I have no rights on the those
 
-    </script>
+
+
+        <script src="./assets/js/jquery-3.7.1.min.js" type="text/javascript"></script>
+        <script src="./assets/js/functions.js" type="text/javascript"></script>
+
+        <script type="text/javascript">
+            $.getJSON("https://api.laut.fm/stations", function (stations) {
+                var options = {
+                    data: stations,
+                    getValue: "name",
+                };
+                $("#station").easyAutocomplete(options);
+            });
+        </script>
+        <script>
+
+/* Live changed */
+
+            $(document).on("change paste keyup", "#station, #badges, #current_pl, #next_pl, #cover,#onAirShow, #history, #autoplay", function () {
+                let station = $("#station"),
+
+                    history = $("#history");
+                !$("label[for='url']").hasClass("active") && $("label[for='url']").addClass("active");
+
+
+                /* URL Creation */
+                let url = "http://127.0.0.1:5500/PlayerMaxx-main/?station=" + station.val();
+                !station.val() ? station.addClass("is-invalid") : station.removeClass("is-invalid");
+                station.val() ? $('[for*="station"]').addClass("active") : $('[for*="station"]').removeClass("active");
+                $("#autoplay").is(":checked") && (url += "&autoplay=true");
+
+                if ($('#onAirShow').is(':checked')) {
+                    url = url + "&onair=true";
+                    $('#position').removeClass('hidden');
+                    if ($('#position').val() != 'null') {
+                        if ($('#position').val() == 'in') {
+                            url = url + "&position=in";
+                        } else if ($('#position').val() == 'bottom') {
+                            url = url + "&position=bottom";
+                        }
+                    }
+                }
+
+
+
+
+                if (history.is(":checked")) {
+                    $("#cover_wrapper").removeClass("d-none");
+                    $("#badge_wrapper").removeClass("d-none");
+                    $("#cover").is(":checked") && (url += "&cover=true");
+                    !$("#badges").is(":checked") && (url += "&badges=true");
+                } else {
+                    $("#cover_wrapper").addClass("d-none");
+                    $("#badge_wrapper").addClass("d-none");
+                    !history.is(":checked") && (url += "&history=false");
+                }
+
+                $("#url").val(url);
+                $("#url_href").attr("href", url)
+            })
+        </script>
 </body>
 
 </html>
-  
