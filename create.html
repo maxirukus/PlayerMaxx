@@ -86,7 +86,7 @@
 
 
                 /* URL Creation */
-                let url = "http://127.0.0.1:5500/PlayerMaxx-main/?station=" + station.val();
+                let url = "https://playermaxx.pages.dev/?station=" + station.val();
                 !station.val() ? station.addClass("is-invalid") : station.removeClass("is-invalid");
                 station.val() ? $('[for*="station"]').addClass("active") : $('[for*="station"]').removeClass("active");
                 $("#autoplay").is(":checked") && (url += "&autoplay=true");
