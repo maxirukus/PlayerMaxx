@@ -691,13 +691,13 @@ svg {
 
     #api_lfm_current_song1 {
         font-size: 20px;
-        margin-top: 80px;
+        margin-top: 40px;
 
     }
 
     .live-rss {
         width: 100%;
-        top: 30px;
+        top: 0px;
 
     }
 
@@ -709,10 +709,10 @@ svg {
 
 
     #station_logo {
-        width: 70px;
-        height: 70px;
-        left: 40px;
-        top: 20px;
+        width: 90px;
+        height: 90px;
+        left: 20px;
+        top: 10px;
     }
 
 
@@ -728,20 +728,19 @@ svg {
         font-size: 16px;
     }
 
-
-
 }
 
 
 
+@media only screen and (max-width: 430px) {
 
-
-
-@media only screen and (max-width: 360px) {
-
-
+    #api_lfm_current_song1{
+        margin-top: -40px;
+    }
+    
     .cover_central {
         width: 300px;
+        top: -20px;
 
     }
 
