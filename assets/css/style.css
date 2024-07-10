@@ -739,16 +739,21 @@ svg {
     }
     
     .cover_central {
-        width: 300px;
         top: -20px;
 
     }
 
+}
+
+@media only screen and (max-width: 360px){
+    
+    .cover_central {
+        width: 300px;
+    }
+
     #cover {
         width: 300px;
-
-    }
+}
 
 
 }
-   
