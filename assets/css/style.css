@@ -173,7 +173,7 @@ a.social-link:hover {
 
 
 .cover_central {
-    width: 100%;
+    width: 350px;
     height: 320ppx;
     position: relative;
     margin: auto;
@@ -754,6 +754,9 @@ svg {
         margin-top: 50px;
         margin-left: 115px;
     }
+    .cover_central{
+         width: 280px;
+        
     #station_logo{
         width: 80px;
         height: 80px;
