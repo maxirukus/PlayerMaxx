@@ -745,14 +745,14 @@ svg {
 
 }
 
-@media only screen and (max-width: 360px){
+@media only screen and (max-width: 320px){
     
     .cover_central {
-        width: 300px;
+        width: 290px;
     }
 
     #cover {
-        width: 300px;
+        width: 290px;
 }
 
 
