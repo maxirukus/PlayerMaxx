@@ -749,10 +749,11 @@ svg {
    .menu{
     height: 120px;
    }
-   #api_lfm_display_name{
-    font-size: 13px;
-    margin-top: 50px;
-   }
+   #api_lfm_display_name {
+        font-size: 13px;
+        margin-top: 50px;
+        margin-left: 115px;
+    }
     #station_logo{
         width: 80px;
         height: 80px;
