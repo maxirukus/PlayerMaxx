@@ -734,13 +734,18 @@ svg {
 
 @media only screen and (max-width: 430px) {
 
-    #api_lfm_current_song1{
+    #api_lfm_current_song1 {
         margin-top: -40px;
     }
-    
+
     .cover_central {
+        width: 320px;
         top: -20px;
 
+    }
+    #cover{
+        width: 320px;
+        height: 320px;
     }
 
 }
