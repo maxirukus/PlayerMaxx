@@ -14,7 +14,7 @@ function $_GET(param) {
 }
 
 function getItunesUrl(song, artist) {
-    return "https://itunes.apple.com/search?term=" + encodeURIComponent(artist) + "+" + encodeURIComponent(song) +"&entity=album&entity=musicArtist&entity=musicTrack&limit=1";
+    return "https://itunes.apple.com/search?term=" + encodeURIComponent(artist) + "+" + encodeURIComponent(song) + '&media=music&limit=1';
 }
 
 function getImageUrl(url, width, height) {
