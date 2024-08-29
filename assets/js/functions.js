@@ -13,10 +13,10 @@ function $_GET(param) {
     return vars;
 }
 
-function getItunesUrl(song, artist) {
-       return "https://itunes.apple.com/search?term=" + encodeURIComponent(artist) + "+" + encodeURIComponent(song) + '&limit=25&media=music&entity=musicArtist,musicTrack,album,mix,song';
+function getItunesUrl(artist,song) {
+    return "https://itunes.apple.com/search?term=" + encodeURIComponent(artist) + "+" + encodeURIComponent(song) + '&limit=25&media=music&entity=musicArtist,musicTrack,album,mix,song';
+}
 
-function getImageUrl(url, width, height) {
     let imageUrl = url.substring(0, url.lastIndexOf('/')) + '/' + width + "x" + height + ".jpg";
     return imageUrl.replace(/^(http):\/\//gi, "https://")
 }
