@@ -17,6 +17,7 @@ function getItunesUrl(artist,song) {
     return "https://itunes.apple.com/search?term=" + encodeURIComponent(artist) + "+" + encodeURIComponent(song) + '&limit=25&media=music&entity=musicArtist,musicTrack,album,mix,song';
 }
 
+function getImageUrl(url, width, height) {
     let imageUrl = url.substring(0, url.lastIndexOf('/')) + '/' + width + "x" + height + ".jpg";
     return imageUrl.replace(/^(http):\/\//gi, "https://")
 }
@@ -50,11 +51,8 @@ function setDisplayName(apiData) {
             setDisplayName(data);
             changeFavicon(data);
             createWebApp(data);
-            document.title = data.display_name.toUpperCase() + " - PLAYER";
-            station_info && setStationInformation(data);
-      
-            next_show && setNextPlaylist(data);
-        });
+            document.title = data.display_name.toLowerCase() + " - PLAYER";
+           });
     }
     function changeFavicon(apiData) {
         document.head || (document.head = document.getElementsByTagName('head')[0]);
@@ -128,7 +126,7 @@ function getCover(song_url, station_img) {
     $.getJSON(song_url, function (current) {
         getLiveStatus(current);
         if (song_str != (current.title + "" + current.artist.name))  {
-            song_str = current.title + "" + current.artist.name
+          
             $.getJSON(getItunesUrl(current.title, current.artist.name), function (song) {
                 let img_url;
                 if (song.resultCount === 0) {
@@ -136,10 +134,8 @@ function getCover(song_url, station_img) {
                     if (song.resultCount === 0) {
                         img_url = station_img;
                     } else {
-                        img_url = getImageUrl(song.results[0].artworkUrl100, 329, 320);
-                       
-                    
-                    }
+                        img_url = getImageUrl(song.results[0].artworkUrl100, 320, 320);
+                       }
                 } else {
                     img_url = getImageUrl(song.results[0].artworkUrl100, 320, 320);
                 }
@@ -147,7 +143,7 @@ function getCover(song_url, station_img) {
                 
                 $("#cover-background").attr("src", img_url).attr("alt", current.title + ", " + current.artist.name).attr("width", width).attr("height", height)
                 $("#cover").attr("src", img_url).attr("alt", current.title + ", " + current.artist.name).attr("width", width).attr("height", height)
-              
+                
                 
             })
         }
@@ -294,8 +290,8 @@ function getSong(station_name) {
     $.getJSON("https://api.laut.fm/station/" + station_name + "/current_song", function (current) {
         if (song_str !== (current.title + " " + current.artist.name)) {
             song_str = current.title + " " + current.artist.name;
-            $("#api_lfm_current_song1").html("<strong>" + current.artist.name + "</strong>"+ "<br>" +  current.title);
-           
+            $("#api_lfm_current_song1").html("<strong>"+ current.artist.name + "</strong>"+ "<br>" +  current.title);
+            
             
 
         }
@@ -484,5 +480,4 @@ function load_last_song(station_name) {
         html: true
     })
 }
-
 
