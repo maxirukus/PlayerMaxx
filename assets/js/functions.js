@@ -432,7 +432,7 @@ function load_last_songs_fully(station_name) {
             if (cover) {
                 $.getJSON(getItunesUrl(value.artist.name, value.title), function (iTunesData) {
                     let img_url;
-                    iTunesData.resultCount === 0 ? img_url = $("#station_logo").attr('src') : img_url = getImageUrl(iTunesData.results[0].artworkUrl100, 120, 120);
+                    iTunesData.resultCount === 0 ? img_url = $("#station_logo").attr('src') : img_url = getImageUrl(iTunesData.results[0].artworkUr100, 120, 120);
                     appendTemplate("#song_row", parseInt(key, 0) + 1, value.artist.name, value.title, value.type === "jingle", img_url);
                 }).fail(function () {
                     appendTemplate("#song_row", parseInt(key, 0) + 1, value.artist.name, value.title, value.type === "jingle", $("#station_logo").attr('src'));
