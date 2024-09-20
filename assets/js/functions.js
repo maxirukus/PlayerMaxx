@@ -129,9 +129,9 @@ function getCover(song_url, station_img) {
           
             $.getJSON(getItunesUrl(current.title, current.artist.name), function (song) {
                 let img_url;
-                if (song.resultCount === 10) {
+                if (song.resultCount === 0) {
                  ;
-                    if (song.resultCount === 10) {
+                    if (song.resultCount === 0) {
                         img_url = station_img;
                     } else {
                         img_url = getImageUrl(song.results[0].artworkUrl100, 320, 320);
