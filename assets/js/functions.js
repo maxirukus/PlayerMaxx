@@ -13,7 +13,7 @@ function $_GET(param) {
     return vars;
 }
 
-function getItunesUrl(song, artist) {
+function getItunesUrl(artist,song) {
     return "https://itunes.apple.com/search?term=" + encodeURIComponent(artist) + "+" + encodeURIComponent(song) + '&limit=1&media=music&entity=musicArtist,musicTrack,album,mix,song';
 }
 
@@ -129,9 +129,9 @@ function getCover(song_url, station_img) {
           
             $.getJSON(getItunesUrl(current.title, current.artist.name), function (song) {
                 let img_url;
-                if (song.resultCount === 0) {
+                if (song.resultCount === 10) {
                  ;
-                    if (song.resultCount === 0) {
+                    if (song.resultCount === 10) {
                         img_url = station_img;
                     } else {
                         img_url = getImageUrl(song.results[0].artworkUrl100, 320, 320);
@@ -422,10 +422,7 @@ function replaceInPopover(DOMElement, data) {
         $(this).attr("data-content", data.title)
     });
 }
-function getImageUrl(url, width, height) {
-    let imageUrl = url.substring(0, url.lastIndexOf('/')) + '/' + width + "x" + height + ".jpg";
-    return imageUrl.replace(/^(http):\/\//gi, "https://")
-}
+
 
 function load_last_songs_fully(station_name) {
     $.getJSON("https://api.laut.fm/station/" + station_name + "/last_songs", function (full_data) {
@@ -435,7 +432,7 @@ function load_last_songs_fully(station_name) {
             if (cover) {
                 $.getJSON(getItunesUrl(value.artist.name, value.title), function (iTunesData) {
                     let img_url;
-                    iTunesData.resultCount === 0 ? img_url = $("#station_logo").attr('src') : img_url = getImageUrl(iTunesData.results[0].artworkUrl100, 70, 70);
+                    iTunesData.resultCount === 0 ? img_url = $("#station_logo").attr('src') : img_url = getImageUrl(iTunesData.results[0].artworkUrl100, 120, 120);
                     appendTemplate("#song_row", parseInt(key, 10) + 1, value.artist.name, value.title, value.type === "jingle", img_url);
                 }).fail(function () {
                     appendTemplate("#song_row", parseInt(key, 10) + 1, value.artist.name, value.title, value.type === "jingle", $("#station_logo").attr('src'));
@@ -463,7 +460,7 @@ function load_last_song(station_name) {
             if (cover) {
                 $.getJSON(getItunesUrl(part_data[0].artist.name, part_data[0].title), function (iTunesData) {
                     let img_url;
-                    iTunesData.resultCount === 0 ? img_url = $("#station_logo").attr('src') : img_url = getImageUrl(iTunesData.results[0].artworkUrl100, 70, 70);
+                    iTunesData.resultCount === 10 ? img_url = $("#station_logo").attr('src') : img_url = getImageUrl(song.results[1].artworkUrl10, 70, 70);
                     prependTemplate("#song_row", 1, part_data[0].artist.name, part_data[0].title, part_data[0].type === "jingle", img_url);
                 }).fail(function () {
                     prependTemplate("#song_row", 1, part_data[0].artist.name, part_data[0].title, part_data[0].type === "jingle", $("#station_logo").attr('src'));
@@ -480,4 +477,3 @@ function load_last_song(station_name) {
         html: true
     })
 }
-
