@@ -54,6 +54,90 @@ function setDisplayName(apiData) {
             document.title = data.display_name.toLowerCase() + " - PLAYER";
            });
     }
+function createWebApp(apiData) {
+    document.head || (document.head = document.getElementsByTagName('head')[0]);
+    let link1 = document.createElement('link'),
+        oldLink1 = document.getElementById('dynamic-webapp-1');
+    link1.id = 'dynamic-webapp-1';
+    link1.rel = 'icon';
+    link1.type = 'image/png';
+    link1.size = '96x96';
+    link1.href = apiData.images.station_120x120;
+    if (oldLink1) {
+        document.head.removeChild(oldLink1);
+    }
+    document.head.appendChild(link1);
+
+    document.head || (document.head = document.getElementsByTagName('head')[0]);
+    let link2 = document.createElement('link'),
+        oldLink2 = document.getElementById('dynamic-webapp-2');
+    link2.id = 'dynamic-webapp-2';
+    link2.rel = 'icon';
+    link2.type = 'image/png';
+    link2.size = '32x32';
+    link2.href = apiData.images.station_80x80;
+    if (oldLink2) {
+        document.head.removeChild(oldLink2);
+    }
+    document.head.appendChild(link2);
+
+    document.head || (document.head = document.getElementsByTagName('head')[0]);
+    let link3 = document.createElement('meta'),
+        oldLink3 = document.getElementById('dynamic-webapp-3');
+    link3.id = 'dynamic-webapp-3';
+    link3.name = 'theme-color';
+    link3.content = '#' + color;
+    if (oldLink3) {
+        document.head.removeChild(oldLink3);
+    }
+    document.head.appendChild(link3);
+
+    document.head || (document.head = document.getElementsByTagName('head')[0]);
+    let link4 = document.createElement('link'),
+        oldLink4 = document.getElementById('dynamic-webapp-4');
+    link4.id = 'dynamic-webapp-4';
+    link4.rel = 'apple-touch-icon';
+    link4.size = '180x180';
+    link4.href = apiData.images.station;
+    if (oldLink4) {
+        document.head.removeChild(oldLink4);
+    }
+    document.head.appendChild(link4);
+
+    document.head || (document.head = document.getElementsByTagName('head')[0]);
+    let link5 = document.createElement('meta'),
+        oldLink5 = document.getElementById('dynamic-webapp-5');
+    link5.id = 'dynamic-webapp-5';
+    link5.name = 'msapplication-TileColor';
+    link5.content = '#' + color;
+    if (oldLink5) {
+        document.head.removeChild(oldLink5);
+    }
+    document.head.appendChild(link5);
+
+    document.head || (document.head = document.getElementsByTagName('head')[0]);
+    let link6 = document.createElement('meta'),
+        oldLink6 = document.getElementById('dynamic-webapp-6');
+    link6.id = 'dynamic-webapp-6';
+    link6.name = 'msapplication-TileImage';
+    link6.content = apiData.images.station;
+    if (oldLink6) {
+        document.head.removeChild(oldLink6);
+    }
+    document.head.appendChild(link6);
+
+    document.head || (document.head = document.getElementsByTagName('head')[0]);
+    let link7 = document.createElement('link'),
+        oldLink7 = document.getElementById('dynamic-webapp-7');
+    link7.id = 'dynamic-webapp-7';
+    link7.rel = 'shortcut icon';
+    link7.sizes = '1024x1024';
+    link7.href = apiData.images.station_640x640;
+    if (oldLink7) {
+        document.head.removeChild(oldLink7);
+    }
+    document.head.appendChild(link7);
+}
     function changeFavicon(apiData) {
         document.head || (document.head = document.getElementsByTagName('head')[0]);
         let link = document.createElement('link'),
