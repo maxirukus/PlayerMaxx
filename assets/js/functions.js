@@ -504,50 +504,67 @@ function replaceInPopover(DOMElement, data) {
  * Carga las últimas canciones de una estación y actualiza el DOM.
  * @param {string} station_name - Nombre de la estación.
  */
-function load_last_songs_fully(station_name) {
-    // Obtener datos de las últimas canciones
-    $.getJSON(`https://api.laut.fm/station/${station_name}/last_songs`)
-        .done(function (full_data) {
-            // Almacenar una copia completa de los datos
-            last_song_data_cache = [...full_data];
-            full_data.shift(); // Excluir la canción más reciente
+async function load_last_songs_fully(station_name) {
+    try {
+        // Obtener datos de las últimas canciones
+        const full_data = await $.getJSON(`https://api.laut.fm/station/${station_name}/last_songs`);
+        
+        // Almacenar una copia completa de los datos
+        last_song_data_cache = [...full_data];
+        full_data.shift(); // Excluir la canción más reciente
 
-            // Procesar cada canción restante
-            full_data.forEach((song, index) => {
-                const rowIndex = index + 2; // La fila en el DOM
-                const isJingle = song.type === "jingle";
-                let img_url = $("#station_logo").attr("src"); // Imagen predeterminada
+        // Procesar cada canción restante
+        for (const [index, song] of full_data.entries()) {
+            const rowIndex = index + 2; // La fila en el DOM
+            const isJingle = song.type === "jingle";
+            let img_url = $("#station_logo").attr("src"); // Imagen predeterminada
 
-                if (cover) {
+            if (cover) {
+                try {
                     // Buscar imagen en iTunes
-                    $.getJSON(getItunesUrl(song.artist.name, song.title))
-                        .done(function (iTunesData) {
-                            if (iTunesData.resultCount > 0) {
-                                img_url = getImageUrl(iTunesData.results[0].artworkUrl100, 200, 200);
-                            }
-                        })
-                        .fail(function () {
-                            console.warn(`Error obteniendo portada de iTunes para: ${song.artist.name} - ${song.title}`);
-                        })
-                        .always(function () {
-                            // Agregar al DOM con imagen obtenida o predeterminada
-                            appendTemplate("#song_row", rowIndex, song.artist.name, song.title, isJingle, img_url);
-                        });
-                } else {
-                    // Si no se busca portada, agregar directamente
-                    appendTemplate("#song_row", rowIndex, song.artist.name, song.title, isJingle, img_url);
-                }
-            });
+                    const iTunesData = await $.getJSON(getItunesUrl(song.artist.name, song.title));
+                    if (iTunesData.resultCount > 0) {
+                        // Filtrar coincidencias exactas por artista y título
+                        const exactMatch = iTunesData.results.find(
+                            item =>
+                                item.trackName?.toLowerCase() === song.title.toLowerCase() &&
+                                item.artistName?.toLowerCase() === song.artist.name.toLowerCase()
+                        );
 
-            // Inicializar popovers después de cargar canciones
-            $('[data-toggle="popover"]').popover({
-                trigger: 'focus',
-                html: true
-            });
-        })
-        .fail(function () {
-            console.error(`Error al cargar canciones desde Laut.fm para la estación: ${station_name}`);
+                        if (exactMatch) {
+                            img_url = getImageUrl(exactMatch.artworkUrl100, 200, 200);
+                        }
+                    }
+                } catch (error) {
+                    console.warn(`Error obteniendo portada de iTunes para: ${song.artist.name} - ${song.title}`);
+                }
+            }
+
+            // Agregar al DOM con imagen obtenida o predeterminada
+            appendTemplate("#song_row", rowIndex, song.artist.name, song.title, isJingle, img_url);
+        }
+
+        // Inicializar popovers después de cargar canciones
+        $('[data-toggle="popover"]').popover({
+            trigger: 'focus',
+            html: true
         });
+    } catch (error) {
+        console.error(`Error al cargar canciones desde Laut.fm para la estación: ${station_name}`, error);
+    }
+}
+
+/**
+ * Genera una URL para buscar en iTunes una canción, álbum o artista.
+ * @param {string} artist - Nombre del artista.
+ * @param {string} song - Nombre de la canción.
+ * @returns {string} URL de búsqueda en iTunes.
+ */
+function getItunesUrl(artist, song) {
+    const baseUrl = "https://itunes.apple.com/search";
+    const query = `term=${encodeURIComponent(artist)}+${encodeURIComponent(song)}`;
+    const params = "entity=musicTrack,album&limit=10";
+    return `${baseUrl}?${query}&${params}`;
 }
 
 /**
@@ -560,6 +577,9 @@ function load_last_songs_fully(station_name) {
 function getImageUrl(artworkUrl, width, height) {
     return artworkUrl.replace(/100x100/, `${width}x${height}`);
 }
+
+
+
 function load_last_song(station_name) {
     $.getJSON("https://api.laut.fm/station/" + station_name + "/last_songs", function (part_data) {
         if (JSON.stringify(last_song_data_cache) !== JSON.stringify(part_data)) {
