@@ -493,13 +493,13 @@ function load_last_songs_fully(station_name) {
             if (cover) {
                 $.getJSON(getItunesUrl(value.artist.name, value.title), function (iTunesData) {
                     let img_url;
-                    iTunesData.resultCount === 0 ? img_url = $("#station_logo").attr('src') : img_url = getImageUrl(iTunesData.results[0].artworkUrl100, 70, 70);
-                    appendTemplate("#song_row", parseInt(key, 10) + 1, value.artist.name, value.title, value.type === "jingle", img_url);
+                    iTunesData.resultCount === 0 ? img_url = $("#station_logo").attr('src') : img_url = getImageUrl(iTunesData.results[0].artworkUrl100 , 200, 200);
+                    appendTemplate("#song_row", parseInt(key, 0) + 2, value.artist.name, value.title, value.type === "jingle", img_url);
                 }).fail(function () {
-                    appendTemplate("#song_row", parseInt(key, 10) + 1, value.artist.name, value.title, value.type === "jingle", $("#station_logo").attr('src'));
+                    appendTemplate("#song_row", parseInt(key, 0) + 2, value.artist.name, value.title, value.type === "jingle", $("#station_logo").attr('src'));
                 });
             } else {
-                appendTemplate("#song_row", parseInt(key, 10) + 1, value.artist.name, value.title, value.type === "jingle");
+                appendTemplate("#song_row", parseInt(key, 0) + 2, value.artist.name, value.title, value.type === "jingle");
             }
         }
     });
@@ -508,7 +508,6 @@ function load_last_songs_fully(station_name) {
         html: true
     })
 }
-
 /**
  * Carga las últimas canciones de una estación y actualiza el DOM.
  * @param {string} station_name - Nombre de la estación.
