@@ -254,7 +254,7 @@ async function getCover(song_url, station_img) {
 function getItunesUrl(artist, song) {
     const baseUrl = "https://itunes.apple.com/search";
     const query = `term=${encodeURIComponent(artist)}+${encodeURIComponent(song)}`;
-    const params = "entity=musicTrack,album&limit=1"; // Reducir a 5 resultados para optimizar
+    const params = "&entity=album&entity=musicArtist&entity=musicTrack&limit=1"; // Reducir a 5 resultados para optimizar
     return `${baseUrl}?${query}&${params}`;
 }
 
