@@ -239,7 +239,7 @@ function getItunesUrl(artist, song) {
         throw new Error("Se requieren ambos parámetros: 'artist' y 'song'.");
     }
     
-    const baseUrl = "https://itunes.apple.com/search";
+    const baseUrl = "https://itunes.apple.com/search?term=";
     const query = `term=${encodeURIComponent(artist)}+${encodeURIComponent(song)}`;
     const params = "entity=album,musicArtist,musicTrack&limit=1";
     
