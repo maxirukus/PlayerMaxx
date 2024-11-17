@@ -252,7 +252,7 @@ async function getCover(song_url, station_img) {
  * @returns {string} URL de búsqueda en iTunes.
  */
 function getItunesUrl(artist,song) {
-    return "https://itunes.apple.com/search?term=" + encodeURIComponent(artist) + "+" + encodeURIComponent(song) +  '&media=music&limit=1';
+    return "https://itunes.apple.com/search?term=" + encodeURIComponent(artist) + "+" + encodeURIComponent(song) +  '&media=music&limit=1';}
 
 /**
  * Busca la imagen de portada en iTunes o devuelve una imagen por defecto.
