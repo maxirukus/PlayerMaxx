@@ -226,32 +226,40 @@ async function getCover(song_url, station_img) {
 }
 
 /**
- * Genera una URL para buscar en iTunes una canción, álbum o artista.
- * @param {string} artist - Nombre del artista.
- * @param {string} song - Nombre de la canción.
- * @returns {string} URL de búsqueda en iTunes.
+ * Obtiene la portada de la canción actual o usa una imagen por defecto.
+ * @param {string} song_url - URL para obtener información de la canción.
+ * @param {string} station_img - Imagen por defecto de la estación si no hay coincidencias.
  */
+async function getCover(song_url, station_img) {
+    try {
+        const current = await $.getJSON(song_url);
+        getLiveStatus(current);
+
+        const currentSongStr = `${current.title}${current.artist.name}`;
+        if (song_str === currentSongStr) return; // Evitar búsquedas repetidas
+
+        const img_url = await fetchCoverImage(current.title, current.artist.name, station_img);
+        updateCoverImages(img_url, current.title, current.artist.name);
+    } catch (error) {
+        console.error("Error obteniendo información de la canción:", error);
+    }
+}
+
 /**
  * Genera una URL para buscar en iTunes una canción, álbum o artista.
- * 
  * @param {string} artist - Nombre del artista.
  * @param {string} song - Nombre de la canción.
  * @returns {string} URL de búsqueda en iTunes.
  */
 function getItunesUrl(artist, song) {
-    if (!artist || !song) {
-        throw new Error("Se requieren ambos parámetros: 'artist' y 'song'.");
-    }
-    
     const baseUrl = "https://itunes.apple.com/search";
     const query = `term=${encodeURIComponent(artist)}+${encodeURIComponent(song)}`;
-    const params = "entity=album,musicArtist,musicTrack&limit=1";
-    
+    const params = "entity=musicTrack,album&limit=5"; // Reducir a 5 resultados para optimizar
     return `${baseUrl}?${query}&${params}`;
+}
 
 /**
  * Busca la imagen de portada en iTunes o devuelve una imagen por defecto.
- * Intenta filtrar resultados para obtener coincidencias exactas.
  * @param {string} title - Título de la canción.
  * @param {string} artist - Nombre del artista.
  * @param {string} fallbackImg - Imagen por defecto.
@@ -263,23 +271,25 @@ async function fetchCoverImage(title, artist, fallbackImg) {
 
         const response = await $.getJSON(getItunesUrl(artist, title));
         if (response.resultCount > 0) {
-            // Filtrar resultados exactos por título y artista
-            const exactMatch = response.results.find(
-                item =>
-                    item.trackName &&
-                    item.artistName &&
-                    item.trackName.toLowerCase() === title.toLowerCase() &&
-                    item.artistName.toLowerCase() === artist.toLowerCase()
-            );
+            // Buscar coincidencia más cercana por título y artista
+            const closestMatch = response.results.find(item => {
+                const trackMatch = item.trackName?.toLowerCase() === title.toLowerCase();
+                const artistMatch = item.artistName?.toLowerCase() === artist.toLowerCase();
+                return trackMatch && artistMatch;
+            });
 
-            if (exactMatch) {
-                return getImageUrl(exactMatch.artworkUrl100, 320, 320);
+            if (closestMatch) {
+                return getImageUrl(closestMatch.artworkUrl100, 320, 320);
             }
+
+            // Si no hay coincidencia exacta, devolver el primer resultado como fallback
+            return getImageUrl(response.results[0].artworkUrl100, 320, 320);
         }
     } catch (error) {
         console.error("Error buscando imagen en iTunes:", error);
     }
-    return fallbackImg; // En caso de error, usar imagen por defecto
+
+    return fallbackImg; // Usar imagen por defecto si no hay resultados
 }
 
 /**
@@ -287,16 +297,15 @@ async function fetchCoverImage(title, artist, fallbackImg) {
  * @param {string} img_url - URL de la imagen.
  * @param {string} title - Título de la canción.
  * @param {string} artist - Nombre del artista.
- * @param {object} [dimensions={ width: 320, height: 320 }] - Dimensiones opcionales de la imagen.
  */
-function updateCoverImages(img_url, title, artist, dimensions = { width: 320, height: 320 }) {
+function updateCoverImages(img_url, title, artist) {
     const altText = `${title}, ${artist}`;
 
     $("#cover-background, #cover")
         .attr("src", img_url)
         .attr("alt", altText)
-        .attr("width", dimensions.width)
-        .attr("height", dimensions.height);
+        .attr("width", 320)
+        .attr("height", 320);
 }
 
 /**
@@ -309,6 +318,7 @@ function updateCoverImages(img_url, title, artist, dimensions = { width: 320, he
 function getImageUrl(artworkUrl, width, height) {
     return artworkUrl.replace(/100x100/, `${width}x${height}`);
 }
+
 
 
 
