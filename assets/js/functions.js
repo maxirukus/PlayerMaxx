@@ -575,7 +575,8 @@ async function load_last_songs_fully(station_name) {
 function getItunesUrl(artist, song) {
     const baseUrl = "https://itunes.apple.com/search";
     const query = `term=${encodeURIComponent(artist)}+${encodeURIComponent(song)}`;
-    const params = "entity=musicTrack,album&limit=5"; // Reducido a 5 resultados
+   function getItunesUrl(artist,song) {
+    return "https://itunes.apple.com/search?term=" + encodeURIComponent(artist) + "+" + encodeURIComponent(song) +  '&media=music&limit=1';}
     return `${baseUrl}?${query}&${params}`;
 }
 
