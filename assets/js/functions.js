@@ -485,29 +485,6 @@ function replaceInPopover(DOMElement, data) {
 }
 
 
-function load_last_songs_fully(station_name) {
-    $.getJSON("https://api.laut.fm/station/" + station_name + "/last_songs", function (full_data) {
-        last_song_data_cache = full_data.slice(0);
-        full_data.shift();
-        for (const [key, value] of Object.entries(full_data)) {
-            if (cover) {
-                $.getJSON(getItunesUrl(value.artist.name, value.title), function (iTunesData) {
-                    let img_url;
-                    iTunesData.resultCount === 0 ? img_url = $("#station_logo").attr('src') : img_url = getImageUrl(iTunesData.results[0].artworkUrl100 , 200, 200);
-                    appendTemplate("#song_row", parseInt(key, 0) + 2, value.artist.name, value.title, value.type === "jingle", img_url);
-                }).fail(function () {
-                    appendTemplate("#song_row", parseInt(key, 0) + 2, value.artist.name, value.title, value.type === "jingle", $("#station_logo").attr('src'));
-                });
-            } else {
-                appendTemplate("#song_row", parseInt(key, 0) + 2, value.artist.name, value.title, value.type === "jingle");
-            }
-        }
-    });
-    $('[data-toggle="popover"]').popover({
-        trigger: 'focus',
-        html: true
-    })
-}
 /**
  * Carga las últimas canciones de una estación y actualiza el DOM.
  * @param {string} station_name - Nombre de la estación.
@@ -568,3 +545,33 @@ function load_last_songs_fully(station_name) {
 function getImageUrl(artworkUrl, width, height) {
     return artworkUrl.replace(/100x100/, `${width}x${height}`);
 }
+function load_last_song(station_name) {
+    $.getJSON("https://api.laut.fm/station/" + station_name + "/last_songs", function (part_data) {
+        if (JSON.stringify(last_song_data_cache) !== JSON.stringify(part_data)) {
+            last_song_data_cache = part_data.slice(0);
+            part_data.shift();
+            $("#song_row div.col-md-4:last-child").remove();
+            !cover && $("#song_row").children().each(function () {
+                $(".track_nr", this).text(parseInt($(".track_nr", this).text(), 10) + 1);
+            });
+            if (cover) {
+                $.getJSON(getItunesUrl(part_data[0].artist.name, part_data[0].title), function (iTunesData) {
+                    let img_url;
+                    iTunesData.resultCount === 0 ? img_url = $("#station_logo").attr('src') : img_url = getImageUrl(iTunesData.results[0].artworkUrl100, 200, 200);
+                    prependTemplate("#song_row", 1, part_data[0].artist.name, part_data[0].title, part_data[0].type === "jingle", img_url);
+                }).fail(function () {
+                    prependTemplate("#song_row", 1, part_data[0].artist.name, part_data[0].title, part_data[0].type === "jingle", $("#station_logo").attr('src'));
+                });
+            } else {
+                prependTemplate("#song_row", 1, part_data[0].artist.name, part_data[0].title, part_data[0].type === "jingle");
+            }
+
+        }
+    });
+
+    $('[data-toggle="popover"]').popover({
+        trigger: 'focus',
+        html: true
+    })
+}
+
