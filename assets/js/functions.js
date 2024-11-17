@@ -227,6 +227,7 @@ function getCover(song_url, station_img) {
             console.error("Error obteniendo información de la canción:", error);
         });
 }
+
 /**
  * Genera una URL para buscar en iTunes una canción, álbum o artista.
  * 
@@ -254,7 +255,7 @@ function getItunesUrl(artist, song) {
  * @returns {Promise<string>} URL de la imagen de portada.
  */
 function fetchCoverImage(title, artist, fallbackImg) {
-    return $.getJSON(getItunesUrl(title, artist))
+    return $.getJSON(getItunesUrl(artist, title))
         .then(song => {
             if (song.resultCount > 0) {
                 return getImageUrl(song.results[0].artworkUrl100, 320, 320);
@@ -294,6 +295,7 @@ function updateCoverImages(img_url, title, artist) {
 function getImageUrl(artworkUrl, width, height) {
     return artworkUrl.replace(/100x100/, `${width}x${height}`);
 }
+
 
 
 
