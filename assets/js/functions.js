@@ -13,24 +13,7 @@ function $_GET(param) {
     return vars;
 }
 
-/**
- * Genera una URL para buscar en iTunes una canción, álbum o artista.
- * 
- * @param {string} artist - Nombre del artista.
- * @param {string} song - Nombre de la canción.
- * @returns {string} URL de búsqueda en iTunes.
- */
-function getItunesUrl(artist, song) {
-    if (!artist || !song) {
-        throw new Error("Se requieren ambos parámetros: 'artist' y 'song'.");
-    }
-    
-    const baseUrl = "https://itunes.apple.com/search";
-    const query = `term=${encodeURIComponent(artist)}+${encodeURIComponent(song)}`;
-    const params = "entity=album,musicArtist,musicTrack&limit=1";
-    
-    return `${baseUrl}?${query}&${params}`;
-}
+
 
 
 function getImageUrl(url, width, height) {
@@ -222,7 +205,7 @@ function audiobtn(autoplay, station) {
         }
     })
 }
-/**
+//**
  * Carga las últimas canciones de una estación y actualiza el DOM.
  * @param {string} station_name - Nombre de la estación.
  */
@@ -269,13 +252,6 @@ function getImageUrl(artworkUrl, width, height) {
     return artworkUrl.replace(/100x100/, `${width}x${height}`);
 }
 
-function handleApiError(_function) {
-    try{
-        _function;
-    } catch (e) {
-        console.error(e);
-    }
-}
 
 function setDisplayName(apiData) {
     $("#api_lfm_display_name").html(apiData.display_name);
