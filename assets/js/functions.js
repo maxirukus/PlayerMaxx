@@ -295,9 +295,7 @@ function getImageUrl(artworkUrl, width, height) {
     return artworkUrl.replace(/100x100/, `${width}x${height}`);
 }
 
-function getImageUrl(artworkUrl, width, height) {
-    return artworkUrl.replace(/100x100/, `${width}x${height}`);
-}
+
 
 
 function setDisplayName(apiData) {
