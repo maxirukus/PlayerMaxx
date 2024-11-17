@@ -13,9 +13,25 @@ function $_GET(param) {
     return vars;
 }
 
-function getItunesUrl(artist,song) {
-    return "https://itunes.apple.com/search?term=" + encodeURIComponent(artist) + "+" + encodeURIComponent(song) + '&entity=album&entity=musicArtist&entity=musicTrack&limit=1';
+/**
+ * Genera una URL para buscar en iTunes una canción, álbum o artista.
+ * 
+ * @param {string} artist - Nombre del artista.
+ * @param {string} song - Nombre de la canción.
+ * @returns {string} URL de búsqueda en iTunes.
+ */
+function getItunesUrl(artist, song) {
+    if (!artist || !song) {
+        throw new Error("Se requieren ambos parámetros: 'artist' y 'song'.");
+    }
+    
+    const baseUrl = "https://itunes.apple.com/search";
+    const query = `term=${encodeURIComponent(artist)}+${encodeURIComponent(song)}`;
+    const params = "entity=album,musicArtist,musicTrack&limit=1";
+    
+    return `${baseUrl}?${query}&${params}`;
 }
+
 
 function getImageUrl(url, width, height) {
     let imageUrl = url.substring(0, url.lastIndexOf('/')) + '/' + width + "x" + height + ".jpg";
