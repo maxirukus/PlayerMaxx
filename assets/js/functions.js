@@ -516,7 +516,7 @@ function replaceInPopover(DOMElement, data) {
 }
 
 
-/**
+//**
  * Carga las últimas canciones de una estación y actualiza el DOM.
  * @param {string} station_name - Nombre de la estación.
  */
@@ -524,7 +524,7 @@ async function load_last_songs_fully(station_name) {
     try {
         // Obtener datos de las últimas canciones
         const full_data = await $.getJSON(`https://api.laut.fm/station/${station_name}/last_songs`);
-        
+
         // Almacenar una copia completa de los datos
         last_song_data_cache = [...full_data];
         full_data.shift(); // Excluir la canción más reciente
@@ -540,19 +540,19 @@ async function load_last_songs_fully(station_name) {
                     // Buscar imagen en iTunes
                     const iTunesData = await $.getJSON(getItunesUrl(song.artist.name, song.title));
                     if (iTunesData.resultCount > 0) {
-                        // Filtrar coincidencias exactas por artista y título
+                        // Buscar coincidencia más cercana (exacta o parcial)
                         const exactMatch = iTunesData.results.find(
                             item =>
                                 item.trackName?.toLowerCase() === song.title.toLowerCase() &&
                                 item.artistName?.toLowerCase() === song.artist.name.toLowerCase()
                         );
 
-                        if (exactMatch) {
-                            img_url = getImageUrl(exactMatch.artworkUrl100, 200, 200);
-                        }
+                        img_url = exactMatch
+                            ? getImageUrl(exactMatch.artworkUrl100, 200, 200)
+                            : getImageUrl(iTunesData.results[0].artworkUrl100, 200, 200); // Fallback al primer resultado
                     }
                 } catch (error) {
-                    console.warn(`Error obteniendo portada de iTunes para: ${song.artist.name} - ${song.title}`);
+                    console.warn(`Error obteniendo portada de iTunes para: ${song.artist.name} - ${song.title}`, error);
                 }
             }
 
@@ -579,7 +579,7 @@ async function load_last_songs_fully(station_name) {
 function getItunesUrl(artist, song) {
     const baseUrl = "https://itunes.apple.com/search";
     const query = `term=${encodeURIComponent(artist)}+${encodeURIComponent(song)}`;
-    const params = "entity=musicTrack,album&limit=10";
+    const params = "entity=musicTrack,album&limit=5"; // Reducido a 5 resultados
     return `${baseUrl}?${query}&${params}`;
 }
 
@@ -593,7 +593,6 @@ function getItunesUrl(artist, song) {
 function getImageUrl(artworkUrl, width, height) {
     return artworkUrl.replace(/100x100/, `${width}x${height}`);
 }
-
 
 
 function load_last_song(station_name) {
