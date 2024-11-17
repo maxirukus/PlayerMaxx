@@ -242,7 +242,7 @@ function getItunesUrl(artist, song) {
     
     const baseUrl = "https://itunes.apple.com/search";
     const query = `term=${encodeURIComponent(artist)}+${encodeURIComponent(song)}`;
-    const params = "&media=music=1";
+    const params = "entity=album,musicArtist,musicTrack&limit=1";
     
     return `${baseUrl}?${query}&${params}`;
 }
