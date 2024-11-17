@@ -205,49 +205,78 @@ function audiobtn(autoplay, station) {
         }
     })
 }
-//**
- * Carga las últimas canciones de una estación y actualiza el DOM.
- * @param {string} station_name - Nombre de la estación.
+/**
+ * Obtiene la portada de la canción actual o usa una imagen por defecto.
+ * @param {string} song_url - URL para obtener información de la canción.
+ * @param {string} station_img - Imagen por defecto de la estación si no hay coincidencias.
  */
-async function loadLastSongsFully(station_name) {
-    try {
-        // Obtener datos de canciones
-        const response = await $.getJSON(`https://api.laut.fm/station/${station_name}/last_songs`);
-        last_song_data_cache = [...response]; // Copia completa de los datos
-        const full_data = response.slice(1); // Excluye la canción más reciente
+function getCover(song_url, station_img) {
+    $.getJSON(song_url)
+        .then(current => {
+            getLiveStatus(current);
 
-        // Procesar cada canción
-        full_data.forEach(async (song, index) => {
-            const rowIndex = index + 2;
-            const isJingle = song.type === "jingle";
+            const currentSongStr = `${current.title}${current.artist.name}`;
+            if (song_str === currentSongStr) return; // Evitar búsquedas repetidas
 
-            let img_url = $("#station_logo").attr("src"); // Imagen predeterminada
-
-            if (cover) {
-                try {
-                    const iTunesData = await $.getJSON(getItunesUrl(song.artist.name, song.title));
-                    if (iTunesData.resultCount > 0) {
-                        img_url = getImageUrl(iTunesData.results[0].artworkUrl100, 200, 200);
-                    }
-                } catch (error) {
-                    console.error(`Error al obtener portada de iTunes para: ${song.artist.name} - ${song.title}`, error);
-                }
-            }
-
-            appendTemplate("#song_row", rowIndex, song.artist.name, song.title, isJingle, img_url);
+            return fetchCoverImage(current.title, current.artist.name, station_img)
+                .then(img_url => {
+                    updateCoverImages(img_url, current.title, current.artist.name);
+                });
+        })
+        .catch(error => {
+            console.error("Error obteniendo información de la canción:", error);
         });
-    } catch (error) {
-        console.error("Error al cargar las últimas canciones:", error);
-    }
+}
+
+/**
+ * Busca la imagen de portada en iTunes o devuelve una imagen por defecto.
+ * @param {string} title - Título de la canción.
+ * @param {string} artist - Nombre del artista.
+ * @param {string} fallbackImg - Imagen por defecto.
+ * @returns {Promise<string>} URL de la imagen de portada.
+ */
+function fetchCoverImage(title, artist, fallbackImg) {
+    return $.getJSON(getItunesUrl(title, artist))
+        .then(song => {
+            if (song.resultCount > 0) {
+                return getImageUrl(song.results[0].artworkUrl100, 320, 320);
+            }
+            return fallbackImg;
+        })
+        .catch(error => {
+            console.error("Error buscando imagen en iTunes:", error);
+            return fallbackImg; // En caso de error, usar imagen por defecto
+        });
+}
+
+/**
+ * Actualiza las imágenes de portada en los elementos especificados.
+ * @param {string} img_url - URL de la imagen.
+ * @param {string} title - Título de la canción.
+ * @param {string} artist - Nombre del artista.
+ */
+function updateCoverImages(img_url, title, artist) {
+    const altText = `${title}, ${artist}`;
+    const dimensions = { width: 320, height: 320 };
+
+    $("#cover-background, #cover")
+        .attr("src", img_url)
+        .attr("alt", altText)
+        .attr("width", dimensions.width)
+        .attr("height", dimensions.height);
 }
 
 /**
  * Ajusta la URL de la imagen a las dimensiones deseadas.
- * @param {string} artworkUrl - URL original de la imagen.
+ * @param {string} artworkUrl - URL de la imagen original.
  * @param {number} width - Ancho deseado.
  * @param {number} height - Altura deseada.
  * @returns {string} URL ajustada.
  */
+function getImageUrl(artworkUrl, width, height) {
+    return artworkUrl.replace(/100x100/, `${width}x${height}`);
+}
+
 function getImageUrl(artworkUrl, width, height) {
     return artworkUrl.replace(/100x100/, `${width}x${height}`);
 }
