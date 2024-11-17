@@ -513,14 +513,13 @@ function load_last_songs_fully(station_name) {
  * Carga las últimas canciones de una estación y actualiza el DOM.
  * @param {string} station_name - Nombre de la estación.
  */
-function loadLastSongsFully(station_name) {
+function load_last_songs_fully(station_name) {
+    // Obtener datos de las últimas canciones
     $.getJSON(`https://api.laut.fm/station/${station_name}/last_songs`)
         .done(function (full_data) {
-            // Guardar copia completa de los datos
+            // Almacenar una copia completa de los datos
             last_song_data_cache = [...full_data];
-            
-            // Remover la canción más reciente (shift)
-            full_data.shift();
+            full_data.shift(); // Excluir la canción más reciente
 
             // Procesar cada canción restante
             full_data.forEach((song, index) => {
@@ -528,8 +527,8 @@ function loadLastSongsFully(station_name) {
                 const isJingle = song.type === "jingle";
                 let img_url = $("#station_logo").attr("src"); // Imagen predeterminada
 
-                // Si `cover` está activado, buscar en iTunes
                 if (cover) {
+                    // Buscar imagen en iTunes
                     $.getJSON(getItunesUrl(song.artist.name, song.title))
                         .done(function (iTunesData) {
                             if (iTunesData.resultCount > 0) {
@@ -537,20 +536,26 @@ function loadLastSongsFully(station_name) {
                             }
                         })
                         .fail(function () {
-                            console.warn(`No se pudo obtener la portada de iTunes para: ${song.artist.name} - ${song.title}`);
+                            console.warn(`Error obteniendo portada de iTunes para: ${song.artist.name} - ${song.title}`);
                         })
                         .always(function () {
-                            // Agregar al DOM, siempre usar imagen disponible
+                            // Agregar al DOM con imagen obtenida o predeterminada
                             appendTemplate("#song_row", rowIndex, song.artist.name, song.title, isJingle, img_url);
                         });
                 } else {
-                    // Si no se usa portada, agregar directamente al DOM
+                    // Si no se busca portada, agregar directamente
                     appendTemplate("#song_row", rowIndex, song.artist.name, song.title, isJingle, img_url);
                 }
             });
+
+            // Inicializar popovers después de cargar canciones
+            $('[data-toggle="popover"]').popover({
+                trigger: 'focus',
+                html: true
+            });
         })
         .fail(function () {
-            console.error("Error al cargar las últimas canciones desde la API.");
+            console.error(`Error al cargar canciones desde Laut.fm para la estación: ${station_name}`);
         });
 }
 
@@ -563,10 +568,4 @@ function loadLastSongsFully(station_name) {
  */
 function getImageUrl(artworkUrl, width, height) {
     return artworkUrl.replace(/100x100/, `${width}x${height}`);
-}
-
-    $('[data-toggle="popover"]').popover({
-        trigger: 'focus',
-        html: true
-    })
 }
