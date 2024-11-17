@@ -222,33 +222,78 @@ function audiobtn(autoplay, station) {
         }
     })
 }
+/**
+ * Obtiene la portada de la canción actual o usa una imagen por defecto.
+ * @param {string} song_url - URL para obtener información de la canción.
+ * @param {string} station_img - Imagen por defecto de la estación si no hay coincidencias.
+ */
 function getCover(song_url, station_img) {
-    $.getJSON(song_url, function (current) {
-        getLiveStatus(current);
-        if (song_str != (current.title + "" + current.artist.name))  {
-          
-            $.getJSON(getItunesUrl(current.title, current.artist.name), function (song) {
-                let img_url;
-                if (song.resultCount === 1) {
-                 ;
-                    if (song.resultCount === 0) {
-                        img_url = station_img;
-                    } else {
-                        img_url = getImageUrl(song.results[0].artworkUrl100, 320, 320);
-                       }
-                } else {
-                    img_url = getImageUrl(song.results[0].artworkUrl100, 320, 320);
-                }
-                
-                
-                $("#cover-background").attr("src", img_url).attr("alt", current.title + ", " + current.artist.name).attr("width", width).attr("height", height)
-                $("#cover").attr("src", img_url).attr("alt", current.title + ", " + current.artist.name).attr("width", width).attr("height", height)
-                
-                
-            })
-        }
-    })
+    $.getJSON(song_url)
+        .then(current => {
+            getLiveStatus(current);
+
+            const currentSongStr = `${current.title}${current.artist.name}`;
+            if (song_str === currentSongStr) return; // Evitar búsquedas repetidas
+
+            return fetchCoverImage(current.title, current.artist.name, station_img)
+                .then(img_url => {
+                    updateCoverImages(img_url, current.title, current.artist.name);
+                });
+        })
+        .catch(error => {
+            console.error("Error obteniendo información de la canción:", error);
+        });
 }
+
+/**
+ * Busca la imagen de portada en iTunes o devuelve una imagen por defecto.
+ * @param {string} title - Título de la canción.
+ * @param {string} artist - Nombre del artista.
+ * @param {string} fallbackImg - Imagen por defecto.
+ * @returns {Promise<string>} URL de la imagen de portada.
+ */
+function fetchCoverImage(title, artist, fallbackImg) {
+    return $.getJSON(getItunesUrl(title, artist))
+        .then(song => {
+            if (song.resultCount > 0) {
+                return getImageUrl(song.results[0].artworkUrl100, 320, 320);
+            }
+            return fallbackImg;
+        })
+        .catch(error => {
+            console.error("Error buscando imagen en iTunes:", error);
+            return fallbackImg; // En caso de error, usar imagen por defecto
+        });
+}
+
+/**
+ * Actualiza las imágenes de portada en los elementos especificados.
+ * @param {string} img_url - URL de la imagen.
+ * @param {string} title - Título de la canción.
+ * @param {string} artist - Nombre del artista.
+ */
+function updateCoverImages(img_url, title, artist) {
+    const altText = `${title}, ${artist}`;
+    const dimensions = { width: 320, height: 320 };
+
+    $("#cover-background, #cover")
+        .attr("src", img_url)
+        .attr("alt", altText)
+        .attr("width", dimensions.width)
+        .attr("height", dimensions.height);
+}
+
+/**
+ * Ajusta la URL de la imagen a las dimensiones deseadas.
+ * @param {string} artworkUrl - URL de la imagen original.
+ * @param {number} width - Ancho deseado.
+ * @param {number} height - Altura deseada.
+ * @returns {string} URL ajustada.
+ */
+function getImageUrl(artworkUrl, width, height) {
+    return artworkUrl.replace(/100x100/, `${width}x${height}`);
+}
+
 
 
 
