@@ -304,6 +304,18 @@ function setDisplayName(apiData) {
     $("#api_lfm_display_name").html(apiData.display_name);
 }
 
+function handleApiError(_function) {
+    try{
+        _function;
+    } catch (e) {
+        console.error(e);
+    }
+}
+
+function setDisplayName(apiData) {
+    $("#api_lfm_display_name").html(apiData.display_name);
+}
+
 function setStationInformation(apiData) {
     $("#station_logo").attr('src', apiData.images.station_640x640 || apiData.images.station_120x120);
     $("#station_displayname").html(apiData.display_name);
