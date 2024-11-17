@@ -222,61 +222,24 @@ function audiobtn(autoplay, station) {
         }
     })
 }
-/**
- * Obtiene la URL de la imagen de portada para una canción.
- * @param {string} song_url - URL para obtener información de la canción.
- * @param {string} station_img - Imagen por defecto de la estación si no hay coincidencias.
- */
 function getCover(song_url, station_img) {
-    // Obtener información de la canción actual
-    $.getJSON(song_url)
-        .then(current => {
-            getLiveStatus(current);
-
-            // Evitar búsquedas repetidas para la misma canción
-            const currentSongStr = `${current.title}${current.artist.name}`;
-            if (song_str === currentSongStr) return;
-
-            // Buscar portada en iTunes
-            return $.getJSON(getItunesUrl(current.title, current.artist.name))
-                .then(song => {
-                    const img_url = song.resultCount > 0
-                        ? getImageUrl(song.results[0].artworkUrl100, 320, 320)
-                        : station_img;
-
-                    // Actualizar la imagen de portada
-                    $("#cover-background")
-                        .attr("src", img_url)
-                        .attr("alt", `${current.title}, ${current.artist.name}`)
-                        .attr("width", 320)
-                        .attr("height", 320);
-                })
-                .catch(error => {
-                    console.error("Error obteniendo la portada de iTunes:", error);
-                    // En caso de error, usar la imagen de la estación
-                    $("#cover-background")
-                        .attr("src", station_img)
-                        .attr("alt", "Imagen predeterminada")
-                        .attr("width", 320)
-                        .attr("height", 320);
-                });
-        })
-        .catch(error => {
-            console.error("Error obteniendo información de la canción:", error);
-        });
-}
-
-/**
- * Obtiene la URL de la imagen con dimensiones ajustadas.
- * @param {string} artworkUrl - URL original de la imagen.
- * @param {number} width - Ancho deseado.
- * @param {number} height - Altura deseada.
- * @returns {string} URL de la imagen ajustada.
- */
-function getImageUrl(artworkUrl, width, height) {
-    return artworkUrl.replace(/100x100/, `${width}x${height}`);
-}
-
+    $.getJSON(song_url, function (current) {
+        getLiveStatus(current);
+        if (song_str != (current.title + "" + current.artist.name))  {
+          
+            $.getJSON(getItunesUrl(current.title, current.artist.name), function (song) {
+                let img_url;
+                if (song.resultCount === 1) {
+                 ;
+                    if (song.resultCount === 0) {
+                        img_url = station_img;
+                    } else {
+                        img_url = getImageUrl(song.results[0].artworkUrl100, 320, 320);
+                       }
+                } else {
+                    img_url = getImageUrl(song.results[0].artworkUrl100, 320, 320);
+                }
+                
                 
                 $("#cover-background").attr("src", img_url).attr("alt", current.title + ", " + current.artist.name).attr("width", width).attr("height", height)
                 $("#cover").attr("src", img_url).attr("alt", current.title + ", " + current.artist.name).attr("width", width).attr("height", height)
