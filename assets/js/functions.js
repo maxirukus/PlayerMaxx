@@ -516,7 +516,7 @@ function replaceInPopover(DOMElement, data) {
 }
 
 
-//**
+/**
  * Carga las últimas canciones de una estación y actualiza el DOM.
  * @param {string} station_name - Nombre de la estación.
  */
