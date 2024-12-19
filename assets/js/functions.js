@@ -233,11 +233,15 @@ async function getCover(song_url, station_img) {
  * @param {string} song - Nombre de la canción.
  * @returns {string} URL de búsqueda en iTunes.
  */
-function getItunesUrl(artist, song) {
+function getItunesUrl(song, artist) {
     const baseUrl = "https://itunes.apple.com/search";
-    const query = `term=${encodeURIComponent(artist)}+${encodeURIComponent(song)}`;
-    const params = "entity=musicTrack,album&limit=5"; // Reducir a 5 resultados para optimizar
-    return `${baseUrl}?${query}&${params}`;
+    const queryParams = new URLSearchParams({
+        term: `${artist} ${song}`,
+        entity: "musicTrack,album,musicArtist",
+        limit: 1,
+    });
+
+    return `${baseUrl}?${queryParams.toString()}`;
 }
 
 /**
