@@ -1,3 +1,5 @@
+
+
 function $_GET(param) {
     var vars = {};
     window.location.href.replace( location.hash, '' ).replace(
@@ -227,13 +229,26 @@ async function getCover(song_url, station_img) {
     }
 }
 
-
+/**
+ * Genera una URL para buscar en iTunes una canción, álbum o artista.
+ * @param {string} artist - Nombre del artista.
+ * @param {string} song - Nombre de la canción.
+ * @returns {string} URL de búsqueda en iTunes.
+ */
 function getItunesUrl(artist, song) {
     const baseUrl = "https://itunes.apple.com/search";
     const query = `term=${encodeURIComponent(artist)}+${encodeURIComponent(song)}`;
     const params = "entity=musicTrack,album&limit=5"; // Reducir a 5 resultados para optimizar
     return `${baseUrl}?${query}&${params}`;
+}
 
+/**
+ * Busca la imagen de portada en iTunes o devuelve una imagen por defecto.
+ * @param {string} title - Título de la canción.
+ * @param {string} artist - Nombre del artista.
+ * @param {string} fallbackImg - Imagen por defecto.
+ * @returns {Promise<string>} URL de la imagen de portada.
+ */
 async function fetchCoverImage(title, artist, fallbackImg) {
     try {
         if (!title || !artist) return fallbackImg;
@@ -619,6 +634,8 @@ function replaceInPopover(DOMElement, data) {
         $(this).attr("data-content", data.title)
     });
 }
+
+
 
 
 
