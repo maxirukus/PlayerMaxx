@@ -467,6 +467,46 @@ function CheckPlayerState() {
     }
 }
 
+function updateMetadata() {
+    $.getJSON("https://api.laut.fm/station/" + station + "/current_song", function (current) {
+        let npartist = current.artist.name;
+        let nptitle = current.title;
+
+        let itunesApiUrl = "https://itunes.apple.com/search?term=" + encodeURIComponent(npartist + " " + nptitle) + "&entity=song&limit=1";
+
+        $.getJSON(itunesApiUrl, function (itunesData) {
+            let artworkUrl = null;
+
+            if (itunesData.results && itunesData.results.length > 0) {
+                artworkUrl = itunesData.results[0].artworkUrl100.replace("100x100", "640x640"); 
+            }
+            if (!artworkUrl) {
+                $.getJSON("https://api.laut.fm/station/" + station, function (apiData) {
+                    artworkUrl = apiData.images.station_640x640;
+
+                    navigator.mediaSession.metadata = new MediaMetadata({
+                        title: nptitle,
+                        artist: npartist,
+                        album: apiData.display_name.toUpperCase(),
+                        artwork: [
+                            { src: artworkUrl, sizes: "640x640" }
+                        ]
+                    });
+                });
+            } else {
+                
+                navigator.mediaSession.metadata = new MediaMetadata({
+                    title: nptitle,
+                    artist: npartist,
+                    artwork: [
+                        { src: artworkUrl, sizes: "640x640" }
+                    ]
+                });
+            }
+        });
+    });
+}
+
 function appendTemplate(append_selector, track_nr, artist, title, jingle = false, cover = false) {
     let template;
     !cover ? template = "#song_detailed" : template = "#song_detailed_cover";
