@@ -203,7 +203,8 @@ function audiobtn(autoplay, station) {
 
 async function getCover(song_url, station_img) {
     try {
-        const current = await $.getJSON(song_url);
+        const response = await fetch(song_url);
+        const current = await response.json();
         getLiveStatus(current);
 
         const currentSongStr = `${current.title}${current.artist.name}`;
@@ -216,23 +217,23 @@ async function getCover(song_url, station_img) {
     }
 }
 
-
 function getItunesUrl(artist, song) {
     const baseUrl = "https://itunes.apple.com/search";
     const query = `term=${encodeURIComponent(artist)}+${encodeURIComponent(song)}`;
-    const params = "entity=musicTrack,album,&limit=1";
+    const params = "entity=musicTrack&limit=5"; 
     return `${baseUrl}?${query}&${params}`;
 }
-
 
 async function fetchCoverImage(title, artist, fallbackImg) {
     try {
         if (!title || !artist) return fallbackImg;
 
-        const response = await $.getJSON(getItunesUrl(artist, title));
-        if (response.resultCount > 0) {
+        const response = await fetch(getItunesUrl(artist, title));
+        const data = await response.json();
 
-            const closestMatch = response.results.find(item => {
+        if (data.resultCount > 0) {
+            
+            const closestMatch = data.results.find(item => {
                 const trackMatch = item.trackName?.toLowerCase() === title.toLowerCase();
                 const artistMatch = item.artistName?.toLowerCase() === artist.toLowerCase();
                 return trackMatch && artistMatch;
@@ -242,8 +243,8 @@ async function fetchCoverImage(title, artist, fallbackImg) {
                 return getImageUrl(closestMatch.artworkUrl100, 320, 320);
             }
 
-
-            return getImageUrl(response.results[0].artworkUrl100, 320, 320);
+           
+            return getImageUrl(data.results[0].artworkUrl100, 320, 320);
         }
     } catch (error) {
         console.error("Error buscando imagen en iTunes:", error);
@@ -262,49 +263,57 @@ function updateCoverImages(img_url, title, artist) {
         .attr("height", 320);
 }
 
-
 function getImageUrl(artworkUrl, width, height) {
     return artworkUrl.replace(/100x100/, `${width}x${height}`);
 }
 
-function load_last_song(station_name) {
-    $.getJSON("https://api.laut.fm/station/" + station_name + "/last_songs", function (part_data) {
+async function load_last_song(station_name) {
+    try {
+        const response = await fetch(`https://api.laut.fm/station/${station_name}/last_songs`);
+        const part_data = await response.json();
+
         if (JSON.stringify(last_song_data_cache) !== JSON.stringify(part_data)) {
             last_song_data_cache = part_data.slice(0);
             part_data.shift();
+
             $("#song_row div.col-md-4:last-child").remove();
             !cover && $("#song_row").children().each(function () {
                 $(".track_nr", this).text(parseInt($(".track_nr", this).text(), 10) + 1);
             });
+
             if (cover) {
-                $.getJSON(getItunesUrl(part_data[0].artist.name, part_data[0].title), function (iTunesData) {
-                    let img_url;
-                    iTunesData.resultCount === 0 ? img_url = $("#station_logo").attr('src') : img_url = getImageUrl(iTunesData.results[0].artworkUrl100, 200, 200);
-                    prependTemplate("#song_row", 1, part_data[0].artist.name, part_data[0].title, part_data[0].type === "jingle", img_url);
-                }).fail(function () {
-                    prependTemplate("#song_row", 1, part_data[0].artist.name, part_data[0].title, part_data[0].type === "jingle", $("#station_logo").attr('src'));
-                });
+                const iTunesResponse = await fetch(getItunesUrl(part_data[0].artist.name, part_data[0].title));
+                const iTunesData = await iTunesResponse.json();
+
+                let img_url;
+                if (iTunesData.resultCount === 0) {
+                    img_url = $("#station_logo").attr('src');
+                } else {
+                    img_url = getImageUrl(iTunesData.results[0].artworkUrl100, 80, 80);
+                }
+
+                prependTemplate("#song_row", 1, part_data[0].artist.name, part_data[0].title, part_data[0].type === "jingle", img_url);
             } else {
                 prependTemplate("#song_row", 1, part_data[0].artist.name, part_data[0].title, part_data[0].type === "jingle");
             }
-
         }
-    });
+    } catch (error) {
+        console.error("Error cargando la última canción:", error);
+    }
 
     $('[data-toggle="popover"]').popover({
         trigger: 'focus',
         html: true
-    })
+    });
 }
+
 async function load_last_songs_fully(station_name) {
     try {
-
-        const full_data = await $.getJSON(`https://api.laut.fm/station/${station_name}/last_songs`);
-
+        const response = await fetch(`https://api.laut.fm/station/${station_name}/last_songs`);
+        const full_data = await response.json();
 
         last_song_data_cache = [...full_data];
         full_data.shift();
-
 
         for (const [index, song] of full_data.entries()) {
             const rowIndex = index + 2;
@@ -313,10 +322,10 @@ async function load_last_songs_fully(station_name) {
 
             if (cover) {
                 try {
+                    const iTunesResponse = await fetch(getItunesUrl(song.artist.name, song.title));
+                    const iTunesData = await iTunesResponse.json();
 
-                    const iTunesData = await $.getJSON(getItunesUrl(song.artist.name, song.title));
                     if (iTunesData.resultCount > 0) {
-
                         const exactMatch = iTunesData.results.find(
                             item =>
                                 item.trackName?.toLowerCase() === song.title.toLowerCase() &&
@@ -343,6 +352,7 @@ async function load_last_songs_fully(station_name) {
         console.error(`Error al cargar canciones desde Laut.fm para la estación: ${station_name}`, error);
     }
 }
+
 
 // End Itunes
 
