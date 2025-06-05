@@ -217,12 +217,98 @@ async function getCover(song_url, station_img) {
     }
 }
 
-function getItunesUrl(artist, song) {
+// Tu función (la mantengo igual o con las mejoras sugeridas antes)
+function getItunesUrl(artist, song, countryCode = "US", limit = 10) {
     const baseUrl = "https://itunes.apple.com/search";
     const query = `term=${encodeURIComponent(artist)}+${encodeURIComponent(song)}`;
-    const params = "entity=musicTrack&limit=5"; 
+    const params = `entity=musicTrack&limit=${limit}&country=${countryCode}`;
     return `${baseUrl}?${query}&${params}`;
 }
+
+// Función para obtener y mostrar portadas (o mensajes si no se encuentran)
+async function fetchAndDisplayCovers(artist, song, displayContainerId) {
+    const url = getItunesUrl(artist, song);
+    const container = document.getElementById(displayContainerId);
+
+    if (!container) {
+        console.error(`El contenedor con ID "${displayContainerId}" no fue encontrado.`);
+        return;
+    }
+    container.innerHTML = '<p>Buscando...</p>'; // Mensaje mientras carga
+
+    try {
+        const response = await fetch(url);
+        if (!response.ok) {
+            console.error("Error en la petición a iTunes:", response.status);
+            container.innerHTML = `<p>Error al conectar con iTunes (${response.status}). Intenta de nuevo.</p>`;
+            return;
+        }
+        const data = await response.json();
+
+        if (data.resultCount > 0) {
+            container.innerHTML = ''; // Limpiar el mensaje de "Buscando..."
+            console.log(`Encontrados ${data.resultCount} resultados:`);
+
+            let portadasMostradas = 0;
+            data.results.forEach(track => {
+                console.log(`Canción: ${track.trackName}, Artista: ${track.artistName}`);
+                if (track.artworkUrl100) {
+                    console.log(`  Portada: ${track.artworkUrl100}`);
+                    const img = document.createElement('img');
+                    img.src = track.artworkUrl100;
+                    img.alt = `Portada de ${track.trackName}`;
+                    img.style.width = "100px"; // Estilo básico
+                    img.style.margin = "5px";
+                    container.appendChild(img);
+                    portadasMostradas++;
+                } else {
+                    console.log("  (Sin portada disponible para esta pista en los datos de iTunes)");
+                    // Opcionalmente, podrías mostrar un placeholder para esta pista específica
+                    // const placeholder = document.createElement('div');
+                    // placeholder.textContent = `${track.trackName} (sin portada)`;
+                    // placeholder.style.border = "1px solid #ccc";
+                    // placeholder.style.width = "100px";
+                    // placeholder.style.height = "100px";
+                    // placeholder.style.margin = "5px";
+                    // placeholder.style.textAlign = "center";
+                    // container.appendChild(placeholder);
+                }
+            });
+
+            if (portadasMostradas === 0) {
+                // Esto significa que se encontraron resultados, pero ninguno tenía portada.
+                container.innerHTML = `<p>Se encontraron ${data.resultCount} pistas, pero ninguna tiene una portada disponible en iTunes.</p>`;
+            }
+
+        } else {
+            console.log("No se encontraron resultados para la búsqueda.");
+            // Mostrar un mensaje o una imagen por defecto en la interfaz
+            container.innerHTML = `<p>No se encontraron resultados para "${artist} - ${song}". Intenta con otros términos.</p>`;
+            // Opcional: mostrar una imagen placeholder general
+            // const imgPlaceholder = document.createElement('img');
+            // imgPlaceholder.src = 'ruta/a/tu/imagen/placeholder_general.png';
+            // imgPlaceholder.alt = 'No encontrado';
+            // container.appendChild(imgPlaceholder);
+        }
+    } catch (error) {
+        console.error("Error al obtener o procesar datos de iTunes:", error);
+        container.innerHTML = `<p>Ocurrió un error al procesar la búsqueda. Detalles: ${error.message}</p>`;
+    }
+}
+
+// Ejemplo de cómo la llamarías en tu HTML (asegúrate de tener un div con id="coversResultContainer"):
+// <div id="coversResultContainer"></div>
+//
+// Y en tu script:
+// document.getElementById('botonBuscar').addEventListener('click', () => {
+//     const artist = document.getElementById('inputArtista').value;
+//     const song = document.getElementById('inputCancion').value;
+//     if (artist && song) {
+//         fetchAndDisplayCovers(artist, song, 'coversResultContainer');
+//     } else {
+//         alert('Por favor, ingresa artista y canción.');
+//     }
+// });
 
 async function fetchCoverImage(title, artist, fallbackImg) {
     try {
@@ -353,7 +439,6 @@ async function load_last_songs_fully(station_name) {
     }
 }
 
-
 // End Itunes
 
 
@@ -476,7 +561,6 @@ function CheckPlayerState() {
         updateMetadata();
     }
 }
-
 function updateMetadata() {
     $.getJSON("https://api.laut.fm/station/" + station + "/current_song", function (current) {
         let npartist = current.artist.name;
@@ -517,6 +601,7 @@ function updateMetadata() {
     });
 }
 
+
 function appendTemplate(append_selector, track_nr, artist, title, jingle = false, cover = false) {
     let template;
     !cover ? template = "#song_detailed" : template = "#song_detailed_cover";
@@ -556,7 +641,6 @@ function replaceInPopover(DOMElement, data) {
         $(this).attr("data-content", data.title)
     });
 }
-
-
-
+        
+           
 
