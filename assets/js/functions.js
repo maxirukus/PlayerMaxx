@@ -1,5 +1,12 @@
+Aquí tienes el código JavaScript **completo y definitivo**. 
+
+He aplicado la "Ley de Mínimo Esfuerzo del Navegador": ahora solo hay **UN ÚNICO latido** (`setInterval`) que controla todo. Se ha eliminado la función `coverLoop`, el `CheckPlayerState` y el `getCover` sueltos porque ya no hacen falta. Todo está perfectamente sincronizado en una sola función llamada `syncPlayerData`.
+
+Copia y reemplaza **TODO** tu archivo JavaScript por este:
+
+```javascript
 // ==========================================
-// VARIABLES GLOBALES
+// VARIABLES GLOBALES (Asegúrate de tenerlas definidas en tu HTML)
 // let station = "tu_emisora";
 // let sender = "tu_emisora";
 // let color = "ffffff";
@@ -51,6 +58,7 @@ async function fetchDeezerCover(artist, title) {
         const data = await response.json();
 
         if (data.data && data.data.length > 0) {
+            // 1. Búsqueda estricta (Album Original exacto)
             for (let track of data.data) {
                 const artistMatch = track.artist.name.toLowerCase() === artist.toLowerCase();
                 const titleMatch = track.title.toLowerCase().includes(cleanTitle.toLowerCase());
@@ -58,6 +66,7 @@ async function fetchDeezerCover(artist, title) {
                     return track.album.cover_xl; 
                 }
             }
+            // 2. Búsqueda flexible (Si el artista tiene variaciones en el nombre)
             for (let track of data.data) {
                 const titleMatch = track.title.toLowerCase().includes(cleanTitle.toLowerCase());
                 if (titleMatch && isOriginalAlbum(track.album.title)) {
@@ -66,7 +75,7 @@ async function fetchDeezerCover(artist, title) {
             }
         }
     } catch (error) {
-        // Si falla Deezer, pasamos silenciosamente a iTunes
+        // Si falla Deezer (CORS), pasamos silenciosamente a iTunes
     }
     return await fetchItunesSafeCover(artist, title);
 }
@@ -79,15 +88,17 @@ async function fetchItunesSafeCover(artist, title) {
         const data = await response.json();
 
         if (data.resultCount > 0) {
+            // Intentamos buscar un álbum original en iTunes
             for (let track of data.results) {
                 if (track.collectionName && isOriginalAlbum(track.collectionName)) {
                     return track.artworkUrl100.replace('100x100', '600x600');
                 }
             }
+            // Si no hay originales, devolvemos la primera portada para que nunca se vea vacío
             return data.results[0].artworkUrl100.replace('100x100', '600x600');
         }
     } catch (error) {
-        console.error("Error buscando portada:", error);
+        console.error("Error buscando portada de respaldo:", error);
     }
     return null;
 }
@@ -168,7 +179,6 @@ function createWebApp(apiData) {
     setMeta('dynamic-webapp-7', 'link', { rel: 'shortcut icon', sizes: '1024x1024', href: apiData.images.station_640x640 });
 }
 
-// FUNCIÓN PRINCIPAL QUE ARRANCA LA RADIO (La que faltaba)
 function crawleLautApi(station_name) {
     $.getJSON("https://api.laut.fm/station/" + station_name, function (data) {
         setDisplayName(data);
@@ -216,15 +226,6 @@ function audiobtn(autoplay, station) {
     });
 }
 
-function getSong(station_name) {
-    $.getJSON("https://api.laut.fm/station/" + station_name + "/current_song", function (current) {
-        if (song_str !== (current.title + " " + current.artist.name)) {
-            song_str = current.title + " " + current.artist.name;
-            $("#api_lfm_current_song1").html("<strong>" + current.artist.name + "</strong>" + "<br>" + current.title);
-        }
-    });
-}
-
 function getWidth() {
     let wrapper = $("#nowplaying").width();
     let playing = $("#api_lfm_display_name").width() + $("#nowplaying span").width();
@@ -232,64 +233,61 @@ function getWidth() {
 }
 
 // ==========================================
-// 4. MEDIA SESSION (Controles del móvil/navegador)
+// 4. SINCRONIZACIÓN PERFECTA (TODO EN UNO)
 // ==========================================
 
-async function getCover(song_url, station_img) {
+let currentTrackStr = ""; // Guarda el estado actual
+
+async function syncPlayerData() {
     try {
-        const response = await fetch(song_url);
+        const response = await fetch(`https://api.laut.fm/station/${station}/current_song`);
         const current = await response.json();
         getLiveStatus(current);
-
-        const currentSongStr = `${current.title}${current.artist.name}`;
-        if (song_str === currentSongStr) return;
-
+        
+        const newTrackStr = `${current.title} - ${current.artist.name}`;
+        
+        // Si la canción es la misma que ya teníamos, no hacemos nada
+        if (currentTrackStr === newTrackStr) return;
+        
+        // ¡CANCION NUEVA DETECTADA! Actualizamos todo a la vez
+        currentTrackStr = newTrackStr;
+        song_str = current.title + " " + current.artist.name;
+        
+        // 1. Actualizar texto principal de la web
+        $("#api_lfm_current_song1").html("<strong>" + current.artist.name + "</strong>" + "<br>" + current.title);
+        
+        // 2. Buscar y actualizar la portada de la web
+        const station_img = $("#station_logo").attr('src');
         const img_url = await fetchCoverImage(current.title, current.artist.name, station_img);
         updateCoverImages(img_url, current.title, current.artist.name);
-    } catch (error) {
-        console.error("Error obteniendo información de la canción:", error);
-    }
-}
-
-function coverLoop(song_url, station_img) {
-    setTimeout(function () {
-        getCover(song_url, station_img);
-        coverLoop(song_url, station_img);
-    }, 5000);
-}
-
-window.setInterval(CheckPlayerState, 5000);
-
-function CheckPlayerState() {
-    let aud = $('audio')[0];
-    if (!aud.paused) {
-        updateMetadata();
-    }
-}
-
-function updateMetadata() {
-    $.getJSON("https://api.laut.fm/station/" + station + "/current_song", async function (current) {
-        let npartist = current.artist.name;
-        let nptitle = current.title;
         
-        let artworkUrl = await fetchDeezerCover(npartist, nptitle);
-        
+        // 3. Actualizar los metadatos del reproductor del sistema (Móvil/Navegador)
+        let artworkUrl = await fetchDeezerCover(current.artist.name, current.title);
         if (!artworkUrl) {
-            artworkUrl = $("#station_logo").attr('src') || "https://via.placeholder.com/640";
+            artworkUrl = station_img || "https://via.placeholder.com/640";
         }
 
         if ('mediaSession' in navigator) {
             navigator.mediaSession.metadata = new MediaMetadata({
-                title: nptitle,
-                artist: npartist,
+                title: current.title,
+                artist: current.artist.name,
                 artwork: [{ src: artworkUrl, sizes: "1000x1000", type: "image/jpeg" }]
             });
         }
-    });
+        
+        // 4. Añadir al historial de la web
+        load_last_song(station);
+
+    } catch (error) {
+        console.error("Error sincronizando reproductor:", error);
+    }
 }
 
+// ÚNICO TEMPORIZADOR: Corre el sistema entero cada 5 segundos
+setInterval(syncPlayerData, 5000);
+
 // ==========================================
-// 5. HISTORIAL DE CANCIONES
+// 5. HISTORIAL DE CANCIONES (Playlists)
 // ==========================================
 
 async function load_last_song(station_name) {
@@ -392,3 +390,4 @@ function replaceInPopover(DOMElement, data) {
         $(this).attr("data-content", data.title);
     });
 }
+```
