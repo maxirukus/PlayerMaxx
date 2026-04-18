@@ -15,14 +15,24 @@ function $_GET(param) {
 }
 
 // ==========================================
-// 1. MOTOR DE PORTADAS (BACKGROUND MODE)
+// 1. MOTOR DE PORTADAS (MODO ULTRA EXACTO)
 // ==========================================
 
 const badAlbumKeywords = [
+    // Español / Inglés básico
     'greatest hits', 'best of', 'lo mejor de', 'los exitos de', 'grandes exitos',
     'recopilatorio', 'coleccion', 'collection', 'essenciales', 'essential',
     'video', 'videoclip', 'dvd', 'live', 'en vivo', 'acoustic', 'version',
-    'remaster', 'deluxe', 'edition', 'single', 'ep '
+    'remaster', 'deluxe', 'edition', 'single', 'ep ', 'edición', 'ediciones',
+    // Nuevas exclusiones críticas que faltaban
+    'platinum', 'gold', 'diamond', 'ultimate', 'icon', 'classics', 'legend',
+    'the very best', 'number ones', 'numero 1', 'nº 1', 'no. 1',
+    'hits', 'exitos', 'éxitos', 'antología', 'antology', 'story', 'historia',
+    'anniversary', 'aniversario', 'tour edition', 'soundtrack', 'ost',
+    'special edition', 'edicion especial', 'reissue', 'reedición',
+    'unplugged', 'MTV', 'one hit wonders', 'top hits', 'super hits',
+    'all time', 'siempre', 'forever', 'love songs', 'baladas',
+    'karaoke', 'tributo', 'tribute', 'cover', 'para bailar', 'dance classics'
 ];
 
 function isOriginalAlbum(albumTitle) {
@@ -35,20 +45,27 @@ async function fetchDeezerCover(artist, title) {
     try {
         const cleanTitle = title.replace(/\s*[\(\[].*?[\)\]]\s*/g, '').trim();
         const query = `artist:"${artist}" track:"${cleanTitle}"`;
-        const url = `https://api.deezer.com/search?q=${encodeURIComponent(query)}&limit=5&appid=518642`;
+        // ---> CAMBIO CRÍTICO: Límite subido de 5 a 15 para encontrar el álbum original
+        const url = `https://api.deezer.com/search?q=${encodeURIComponent(query)}&limit=15&appid=518642`;
         const response = await fetch(url);
         if (!response.ok) throw new Error("Error CORS");
         const data = await response.json();
 
         if (data.data && data.data.length > 0) {
+            // 1. Búsqueda estricta (Artista exacto + Título + Álbum original)
             for (let track of data.data) {
                 const artistMatch = track.artist.name.toLowerCase() === artist.toLowerCase();
                 const titleMatch = track.title.toLowerCase().includes(cleanTitle.toLowerCase());
-                if (artistMatch && titleMatch && isOriginalAlbum(track.album.title)) return track.album.cover_xl; 
+                if (artistMatch && titleMatch && isOriginalAlbum(track.album.title)) {
+                    return track.album.cover_xl; 
+                }
             }
+            // 2. Búsqueda flexible (Si el artista tiene variaciones en el nombre)
             for (let track of data.data) {
                 const titleMatch = track.title.toLowerCase().includes(cleanTitle.toLowerCase());
-                if (titleMatch && isOriginalAlbum(track.album.title)) return track.album.cover_xl;
+                if (titleMatch && isOriginalAlbum(track.album.title)) {
+                    return track.album.cover_xl;
+                }
             }
         }
     } catch (error) { }
@@ -58,15 +75,18 @@ async function fetchDeezerCover(artist, title) {
 async function fetchItunesSafeCover(artist, title) {
     try {
         const query = encodeURIComponent(artist + " " + title);
-        const url = `https://itunes.apple.com/search?term=${query}&entity=song&limit=5`;
+        // ---> Límite subido a 15 en iTunes también
+        const url = `https://itunes.apple.com/search?term=${query}&entity=song&limit=15`;
         const response = await fetch(url);
         const data = await response.json();
         if (data.resultCount > 0) {
+            // Buscar estrictamente un álbum original en iTunes
             for (let track of data.results) {
                 if (track.collectionName && isOriginalAlbum(track.collectionName)) {
                     return track.artworkUrl100.replace('100x100', '600x600');
                 }
             }
+            // Si no hay más remedio, usar la primera portada
             return data.results[0].artworkUrl100.replace('100x100', '600x600');
         }
     } catch (error) { }
