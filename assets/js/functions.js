@@ -174,6 +174,9 @@ async function syncPlayerData() {
         const newTrackStr = `${current.title} - ${current.artist.name}`;
         if (currentTrackStr === newTrackStr) return;
         
+        // ---> SOLUCIÓN: Saber si es la primera vez que se ejecuta al abrir la web
+        const isFirstLoad = (currentTrackStr === ""); 
+        
         currentTrackStr = newTrackStr;
         song_str = current.title + " " + current.artist.name;
         const station_img = $("#station_logo").attr('src') || "";
@@ -207,7 +210,12 @@ async function syncPlayerData() {
             }
         });
 
-        load_last_song(station);
+        // ---> SOLUCIÓN: Si es la primera carga, NO actualizamos el historial 
+        // (Dejamos que load_last_songs_fully lo haga para evitar duplicados)
+        if (!isFirstLoad) {
+            load_last_song(station);
+        }
+
     } catch (error) { console.error("Error sincronizando:", error); }
 }
 
