@@ -215,7 +215,6 @@ function audiobtn(autoplay, station) {
     });
 }
 
-// FUNCIÓN ORIGINAL RECUPERADA: Lee la canción por primera vez al cargar la página
 function getSong(station_name) {
     $.getJSON("https://api.laut.fm/station/" + station_name + "/current_song", function (current) {
         if (song_str !== (current.title + " " + current.artist.name)) {
@@ -225,7 +224,6 @@ function getSong(station_name) {
     });
 }
 
-// FUNCIÓN ORIGINAL RECUPERADA: Calcula el ancho del texto para que no se desborde
 function getWidth() {
     let wrapper = $("#nowplaying").width();
     let playing = $("#api_lfm_display_name").width() + $("#nowplaying span").width();
@@ -233,10 +231,10 @@ function getWidth() {
 }
 
 // ==========================================
-// 4. SINCRONIZACIÓN PERFECTA (Textos + Portada + MediaSession)
+// 4. SINCRONIZACIÓN PERFECTA Y SIN DOBLE CARGA
 // ==========================================
 
-let currentTrackStr = ""; // Evita que se actualice dos veces la misma canción
+let currentTrackStr = "";
 
 async function syncPlayerData() {
     try {
@@ -246,36 +244,33 @@ async function syncPlayerData() {
         
         const newTrackStr = `${current.title} - ${current.artist.name}`;
         
-        // Si la canción es la misma que ya teníamos, no hacemos nada
         if (currentTrackStr === newTrackStr) return;
         
         // ¡CANCION NUEVA DETECTADA!
         currentTrackStr = newTrackStr;
         song_str = current.title + " " + current.artist.name;
         
-        // 1. Actualizar texto principal inmediatamente
+        // 1. Actualizar texto principal
         $("#api_lfm_current_song1").html("<strong>" + current.artist.name + "</strong>" + "<br>" + current.title);
         
-        // 2. Buscar portada para la web
+        // 2. Buscar portada (Una sola vez sirve para todo)
         const station_img = $("#station_logo").attr('src');
         const img_url = await fetchCoverImage(current.title, current.artist.name, station_img);
+        
+        // Pintar en la web
         updateCoverImages(img_url, current.title, current.artist.name);
         
-        // 3. Buscar portada para el reproductor del móvil
-        let artworkUrl = await fetchDeezerCover(current.artist.name, current.title);
-        if (!artworkUrl) {
-            artworkUrl = station_img || "https://via.placeholder.com/640";
-        }
-
+        // Pintar en el reproductor del móvil (Usamos la misma URL, no volvemos a buscar)
         if ('mediaSession' in navigator) {
+            const artworkToUse = img_url || "https://via.placeholder.com/640";
             navigator.mediaSession.metadata = new MediaMetadata({
                 title: current.title,
                 artist: current.artist.name,
-                artwork: [{ src: artworkUrl, sizes: "1000x1000", type: "image/jpeg" }]
+                artwork: [{ src: artworkToUse, sizes: "1000x1000", type: "image/jpeg" }]
             });
         }
         
-        // 4. Actualizar historial
+        // 3. Actualizar historial
         load_last_song(station);
 
     } catch (error) {
@@ -283,11 +278,10 @@ async function syncPlayerData() {
     }
 }
 
-// Único temporizador maestro que controla todo cada 5 segundos
 setInterval(syncPlayerData, 5000);
 
 // ==========================================
-// 5. HISTORIAL DE CANCIONES (Playlists)
+// 5. HISTORIAL (CARGA PARALELA ULTRA RÁPIDA)
 // ==========================================
 
 async function load_last_song(station_name) {
@@ -326,17 +320,25 @@ async function load_last_songs_fully(station_name) {
         last_song_data_cache = [...full_data];
         full_data.shift();
 
-        for (const [index, song] of full_data.entries()) {
+        // ---> MAGIA DE LA VELOCIDAD: Promise.all
+        // En lugar de buscarlas de 1 en 1 (10 seg), las busca TODAS a la vez (1 seg)
+        const portadasPromesas = full_data.map(async (song) => {
+            if (cover) {
+                return await fetchDeezerCover(song.artist.name, song.title) || $("#station_logo").attr("src");
+            }
+            return $("#station_logo").attr("src");
+        });
+
+        // Esperamos a que TODAS las portadas terminen de descargar al mismo tiempo
+        const portadas = await Promise.all(portadasPromesas);
+
+        // Y luego pintamos el HTML de golpe
+        full_data.forEach((song, index) => {
             const rowIndex = index + 2;
             const isJingle = song.type === "jingle";
-            let img_url = $("#station_logo").attr("src");
+            appendTemplate("#song_row", rowIndex, song.artist.name, song.title, isJingle, portadas[index]);
+        });
 
-            if (cover) {
-                img_url = await fetchDeezerCover(song.artist.name, song.title) || img_url;
-            }
-
-            appendTemplate("#song_row", rowIndex, song.artist.name, song.title, isJingle, img_url);
-        }
         $('[data-toggle="popover"]').popover({ trigger: 'focus', html: true });
     } catch (error) {
         console.error(`Error al cargar canciones desde Laut.fm para la estación: ${station_name}`, error);
