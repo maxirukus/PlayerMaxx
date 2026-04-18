@@ -1,12 +1,5 @@
-Aquí tienes el código JavaScript **completo, limpio y definitivo**. 
-
-He unificado todo, he borrado los restos de iTunes viejos que ya no hacían falta, he aplicado el sistema híbrido (Deezer intenta la original, iTunes entra si el navegador bloquea a Deezer por CORS) y he dejado los `console.log` para que puedas ver en tu navegador cómo trabaja.
-
-Cópialo y reemplaza **TODO** tu archivo JavaScript por esto:
-
-```javascript
 // ==========================================
-// VARIABLES GLOBALES (Asegúrate de tenerlas definidas en tu HTML)
+// VARIABLES GLOBALES
 // let station = "tu_emisora";
 // let sender = "tu_emisora";
 // let color = "ffffff";
@@ -31,7 +24,7 @@ function $_GET(param) {
 }
 
 // ==========================================
-// MOTOR INTELIGENTE DE PORTADAS (HÍBRIDO DEEZER + ITUNES)
+// 1. MOTOR INTELIGENTE DE PORTADAS (DEEZER + ITUNES)
 // ==========================================
 
 const badAlbumKeywords = [
@@ -58,30 +51,23 @@ async function fetchDeezerCover(artist, title) {
         const data = await response.json();
 
         if (data.data && data.data.length > 0) {
-            // 1. Búsqueda estricta (Artista exacto + Título + Álbum Original)
             for (let track of data.data) {
                 const artistMatch = track.artist.name.toLowerCase() === artist.toLowerCase();
                 const titleMatch = track.title.toLowerCase().includes(cleanTitle.toLowerCase());
                 if (artistMatch && titleMatch && isOriginalAlbum(track.album.title)) {
-                    console.log(`✅ Deezer (Original): ${track.album.title}`);
                     return track.album.cover_xl; 
                 }
             }
-            // 2. Búsqueda flexible (Artista con variaciones)
             for (let track of data.data) {
                 const titleMatch = track.title.toLowerCase().includes(cleanTitle.toLowerCase());
                 if (titleMatch && isOriginalAlbum(track.album.title)) {
-                    console.log(`✅ Deezer (Flex): ${track.album.title}`);
                     return track.album.cover_xl;
                 }
             }
-            console.log(`⚠️ Deezer: Solo encontró recopilatorios para ${artist} - ${title}`);
         }
     } catch (error) {
-        console.warn(`🚫 Deezer bloqueado por CORS. Usando iTunes para ${artist} - ${title}`);
+        // Si falla Deezer, pasamos silenciosamente a iTunes
     }
-    
-    // RED DE SEGURIDAD: Usar iTunes si Deezer falla o no hay originales
     return await fetchItunesSafeCover(artist, title);
 }
 
@@ -93,25 +79,37 @@ async function fetchItunesSafeCover(artist, title) {
         const data = await response.json();
 
         if (data.resultCount > 0) {
-            // Buscar en iTunes un álbum que no sea recopilatorio
             for (let track of data.results) {
                 if (track.collectionName && isOriginalAlbum(track.collectionName)) {
-                    console.log(`✅ iTunes (Original): ${track.collectionName}`);
                     return track.artworkUrl100.replace('100x100', '600x600');
                 }
             }
-            // Si todo falla, devolver la primera portada de todos modos
-            console.log(`⚠️ iTunes: Solo recopilatorios. Usando la primera portada.`);
             return data.results[0].artworkUrl100.replace('100x100', '600x600');
         }
     } catch (error) {
-        console.error("Error buscando en iTunes:", error);
+        console.error("Error buscando portada:", error);
     }
     return null;
 }
 
+async function fetchCoverImage(title, artist, fallbackImg) {
+    try {
+        if (!title || !artist) return fallbackImg;
+        const coverUrl = await fetchDeezerCover(artist, title);
+        if (coverUrl) return coverUrl;
+    } catch (error) {
+        console.error("Error en fetchCoverImage:", error);
+    }
+    return fallbackImg;
+}
+
+function updateCoverImages(img_url, title, artist) {
+    const altText = `${title}, ${artist}`;
+    $("#cover-background, #cover").attr({ src: img_url, alt: altText, width: 320, height: 320 });
+}
+
 // ==========================================
-// CORE DEL REPRODUCTOR Y LAUT.FM
+// 2. CORE LAUT.FM Y CONFIGURACIÓN
 // ==========================================
 
 function getLiveStatus(json_song) {
@@ -128,51 +126,12 @@ function getLiveStatus(json_song) {
     }
 }
 
-function coverLoop(song_url, station_img) {
-    setTimeout(function () {
-        getCover(song_url, station_img);
-        coverLoop(song_url, station_img);
-    }, 5000);
-}
-
 function setDisplayName(apiData) {
     $("#api_lfm_display_name").html(apiData.display_name);
 }
 
-function crawleLautApi(station_name) {
-    $.getJSON("https://api.laut.fm/station/" + station_name, function (data) {
-        setDisplayName(data);
-        changeFavicon(data);
-        createWebApp(data);
-        document.title = data.display_name.toUpperCase() + " - PLAYER";
-        station_info && setStationInformation(data);
-    });
-}
-
-function createWebApp(apiData) {
-    const setMeta = (id, tag, attrs) => {
-        let el = document.getElementById(id);
-        if (!el) { el = document.createElement(tag); el.id = id; document.head.appendChild(el); }
-        Object.keys(attrs).forEach(key => { if(key === 'content' || key === 'href') el[key] = attrs[key]; else el.setAttribute(key, attrs[key]); });
-    };
-
-    setMeta('dynamic-webapp-1', 'link', { rel: 'icon', type: 'image/png', sizes: '96x96', href: apiData.images.station_120x120 });
-    setMeta('dynamic-webapp-2', 'link', { rel: 'icon', type: 'image/png', sizes: '32x32', href: apiData.images.station_80x80 });
-    setMeta('dynamic-webapp-3', 'meta', { name: 'theme-color', content: '#' + color });
-    setMeta('dynamic-webapp-4', 'link', { rel: 'apple-touch-icon', sizes: '180x180', href: apiData.images.station });
-    setMeta('dynamic-webapp-5', 'meta', { name: 'msapplication-TileColor', content: '#' + color });
-    setMeta('dynamic-webapp-6', 'meta', { name: 'msapplication-TileImage', content: apiData.images.station });
-    setMeta('dynamic-webapp-7', 'link', { rel: 'shortcut icon', sizes: '1024x1024', href: apiData.images.station_640x640 });
-}
-
-function changeFavicon(apiData) {
-    let link = document.createElement('link');
-    let oldLink = document.getElementById('dynamic-favicon');
-    link.id = 'dynamic-favicon';
-    link.rel = 'shortcut icon';
-    link.href = apiData.images.station;
-    if (oldLink) document.head.removeChild(oldLink);
-    document.head.appendChild(link);
+function handleApiError(_function) {
+    try { _function; } catch (e) { console.error(e); }
 }
 
 function setStationInformation(apiData) {
@@ -183,9 +142,48 @@ function setStationInformation(apiData) {
     handleApiError(apiData.third_parties.instagram ? $("#ig-link").attr('href', "https://instagram.com/" + apiData.third_parties.instagram.name) : $("#ig-link").hide());
 }
 
-function handleApiError(_function) {
-    try { _function; } catch (e) { console.error(e); }
+function changeFavicon(apiData) {
+    document.head || (document.head = document.getElementsByTagName('head')[0]);
+    let link = document.createElement('link'),
+        oldLink = document.getElementById('dynamic-favicon');
+    link.id = 'dynamic-favicon';
+    link.rel = 'shortcut icon';
+    link.href = apiData.images.station;
+    if (oldLink) document.head.removeChild(oldLink);
+    document.head.appendChild(link);
 }
+
+function createWebApp(apiData) {
+    const setMeta = (id, tag, attrs) => {
+        let el = document.getElementById(id);
+        if (!el) { el = document.createElement(tag); el.id = id; document.head.appendChild(el); }
+        Object.keys(attrs).forEach(key => { if(key === 'content' || key === 'href') el[key] = attrs[key]; else el.setAttribute(key, attrs[key]); });
+    };
+    setMeta('dynamic-webapp-1', 'link', { rel: 'icon', type: 'image/png', sizes: '96x96', href: apiData.images.station_120x120 });
+    setMeta('dynamic-webapp-2', 'link', { rel: 'icon', type: 'image/png', sizes: '32x32', href: apiData.images.station_80x80 });
+    setMeta('dynamic-webapp-3', 'meta', { name: 'theme-color', content: '#' + color });
+    setMeta('dynamic-webapp-4', 'link', { rel: 'apple-touch-icon', sizes: '180x180', href: apiData.images.station });
+    setMeta('dynamic-webapp-5', 'meta', { name: 'msapplication-TileColor', content: '#' + color });
+    setMeta('dynamic-webapp-6', 'meta', { name: 'msapplication-TileImage', content: apiData.images.station });
+    setMeta('dynamic-webapp-7', 'link', { rel: 'shortcut icon', sizes: '1024x1024', href: apiData.images.station_640x640 });
+}
+
+// FUNCIÓN PRINCIPAL QUE ARRANCA LA RADIO (La que faltaba)
+function crawleLautApi(station_name) {
+    $.getJSON("https://api.laut.fm/station/" + station_name, function (data) {
+        setDisplayName(data);
+        changeFavicon(data);
+        createWebApp(data);
+        document.title = data.display_name.toUpperCase() + " - PLAYER";
+        if (typeof station_info !== 'undefined' && station_info) {
+            setStationInformation(data);
+        }
+    });
+}
+
+// ==========================================
+// 3. REPRODUCTOR DE AUDIO
+// ==========================================
 
 function audiobtn(autoplay, station) {
     let aud = $('audio')[0];
@@ -234,7 +232,7 @@ function getWidth() {
 }
 
 // ==========================================
-// GESTIÓN DE PORTADAS Y METADATOS
+// 4. MEDIA SESSION (Controles del móvil/navegador)
 // ==========================================
 
 async function getCover(song_url, station_img) {
@@ -253,20 +251,11 @@ async function getCover(song_url, station_img) {
     }
 }
 
-async function fetchCoverImage(title, artist, fallbackImg) {
-    try {
-        if (!title || !artist) return fallbackImg;
-        const coverUrl = await fetchDeezerCover(artist, title);
-        if (coverUrl) return coverUrl;
-    } catch (error) {
-        console.error("Error buscando imagen:", error);
-    }
-    return fallbackImg;
-}
-
-function updateCoverImages(img_url, title, artist) {
-    const altText = `${title}, ${artist}`;
-    $("#cover-background, #cover").attr({ src: img_url, alt: altText, width: 320, height: 320 });
+function coverLoop(song_url, station_img) {
+    setTimeout(function () {
+        getCover(song_url, station_img);
+        coverLoop(song_url, station_img);
+    }, 5000);
 }
 
 window.setInterval(CheckPlayerState, 5000);
@@ -300,7 +289,7 @@ function updateMetadata() {
 }
 
 // ==========================================
-// HISTORIAL DE CANCIONES (Playlists)
+// 5. HISTORIAL DE CANCIONES
 // ==========================================
 
 async function load_last_song(station_name) {
@@ -357,7 +346,7 @@ async function load_last_songs_fully(station_name) {
 }
 
 // ==========================================
-// TEMPLATES (HTML Dinámico)
+// 6. TEMPLATES (HTML Dinámico)
 // ==========================================
 
 function appendTemplate(append_selector, track_nr, artist, title, jingle = false, cover_url = false) {
@@ -397,10 +386,9 @@ function replaceInPopover(DOMElement, data) {
         $(this).attr("title", data.artist);
     });
     DOMElement.find('[data-content*="{{title}}"]').each(function () {
-        if (badges) {
+        if (typeof badges !== 'undefined' && badges) {
             data.jingle ? data.title += '<br /><span class="badge badge-pill badge-info">Jingle</span>' : data.title += '<br /><span class="badge badge-pill badge-danger">Musik</span>';
         }
         $(this).attr("data-content", data.title);
     });
 }
-```
