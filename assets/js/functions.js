@@ -1,5 +1,5 @@
 // ==========================================
-// 1. GESTIÓN DE CACHÉ Y VARIABLES
+// 1. CONFIGURACIÓN Y GESTIÓN DE CACHÉ
 // ==========================================
 
 const CoverCache = {
@@ -28,8 +28,10 @@ function $_GET(param) {
     return param ? (vars[param] || null) : vars;
 }
 
+const badAlbumKeywords = ['greatest hits', 'best of', 'lo mejor de', 'grandes exitos', 'remastered', 'live', 'en vivo', 'deluxe', 'edition'];
+
 // ==========================================
-// 2. MOTOR DE BÚSQUEDA LIGERO
+// 2. MOTOR DE PORTADAS (ASÍNCRONO + CACHÉ)
 // ==========================================
 
 async function fetchWithTimeout(url, timeout = 2500) {
@@ -42,10 +44,8 @@ async function fetchWithTimeout(url, timeout = 2500) {
     } catch (e) { return { ok: false }; }
 }
 
-function cleanTitleForSearch(title) {
-    return title.replace(/\s*[\(\[].*?[\)\]]\s*/g, '')
-                .replace(/remastered|remaster|live|en vivo|deluxe|edition/gi, '')
-                .trim();
+function cleanTitle(title) {
+    return title.replace(/\s*[\(\[].*?[\)\]]\s*/g, '').trim();
 }
 
 async function fetchCoverImage(title, artist, fallbackImg) {
@@ -54,10 +54,10 @@ async function fetchCoverImage(title, artist, fallbackImg) {
     if (cached) return cached;
 
     let urlFound = null;
-    const cleanT = cleanTitleForSearch(title);
+    const cleanT = cleanTitle(title);
 
     try {
-        // Intento 1: Deezer
+        // Deezer
         const deezerUrl = `https://api.deezer.com/search?q=artist:"${artist}" track:"${cleanT}"&limit=1`;
         const res = await fetchWithTimeout(deezerUrl);
         if (res.ok) {
@@ -65,7 +65,7 @@ async function fetchCoverImage(title, artist, fallbackImg) {
             if (data.data && data.data.length > 0) urlFound = data.data[0].album.cover_xl;
         }
 
-        // Intento 2: iTunes (si Deezer falla)
+        // iTunes fallback
         if (!urlFound) {
             const itunesUrl = `https://itunes.apple.com/search?term=${encodeURIComponent(artist + " " + cleanT)}&entity=song&limit=1`;
             const resIt = await fetchWithTimeout(itunesUrl);
@@ -82,7 +82,7 @@ async function fetchCoverImage(title, artist, fallbackImg) {
 }
 
 // ==========================================
-// 3. LOGICA DE ACTUALIZACIÓN (UI)
+// 3. CORE: SINCRONIZACIÓN DE CANCIÓN ACTUAL
 // ==========================================
 
 let currentTrackStr = "";
@@ -96,13 +96,14 @@ async function syncPlayerData() {
         if (currentTrackStr === newTrackStr) return;
         currentTrackStr = newTrackStr;
 
-        // Texto inmediato
+        // 1. Texto al instante
         $("#api_lfm_current_song1").html("<strong>" + current.artist.name + "</strong><br>" + current.title);
         
-        // Portada en paralelo
+        // 2. Portada en segundo plano
         const station_img = $("#station_logo").attr('src');
         fetchCoverImage(current.title, current.artist.name, station_img).then(img_url => {
             $("#cover-background, #cover").attr('src', img_url);
+            
             if ('mediaSession' in navigator) {
                 navigator.mediaSession.metadata = new MediaMetadata({
                     title: current.title,
@@ -112,45 +113,57 @@ async function syncPlayerData() {
             }
         });
 
-        load_last_song(station);
-    } catch (error) { console.error("Error en sync"); }
+        // 3. Actualizar historial
+        load_last_song_incremental(station);
+    } catch (error) { console.error("Error en syncPlayerData"); }
 }
+
+// ==========================================
+// 4. HISTORIAL: CARGA PROGRESIVA (SIN BLOQUEO)
+// ==========================================
 
 async function load_last_songs_fully(station_name) {
     try {
         const response = await fetch(`https://api.laut.fm/station/${station_name}/last_songs`);
         const full_data = await response.json();
-        full_data.shift(); 
+        full_data.shift(); // Quitar la actual
 
         const fallback = $("#station_logo").attr("src");
         $("#song_row").empty();
 
-        // 1. Pintar nombres (Rápido)
+        // PASO 1: Pintar todos los textos con la imagen de la radio (instantáneo)
         full_data.forEach((song, index) => {
             appendTemplate("#song_row", index + 2, song.artist.name, song.title, song.type === "jingle", fallback);
         });
 
-        // 2. Cargar portadas una a una (No bloqueante)
-        for (let i = 0; i < full_data.length; i++) {
-            const song = full_data[i];
-            if (song.type !== "jingle") {
+        $('[data-toggle="popover"]').popover({ trigger: 'focus', html: true });
+
+        // PASO 2: Buscar portadas reales una a una
+        full_data.forEach((song, index) => {
+            if (song.type !== "jingle" && cover) {
                 fetchCoverImage(song.artist.name, song.title, fallback).then(url => {
-                    $(`#song_row .col-md-4:nth-child(${i+1}) img`).attr("src", url);
+                    // Actualizamos solo la imagen correspondiente cuando esté lista
+                    $(`#song_row .col-md-4:nth-child(${index + 1}) img`).attr("src", url);
                 });
             }
-        }
-    } catch (error) { console.error("Error historial"); }
+        });
+    } catch (error) { console.error("Error cargando historial completo"); }
+}
+
+async function load_last_song_incremental(station_name) {
+    // Esta función se encarga de mover el historial cuando cambia la canción
+    load_last_songs_fully(station_name);
 }
 
 // ==========================================
-// 4. FUNCIONES DE APOYO Y AUDIO
+// 5. UTILIDADES DE UI Y AUDIO
 // ==========================================
 
-function audiobtn(autoplay, station) {
+function audiobtn(autoplay, station_name) {
     let aud = $('audio')[0];
-    aud.src = 'https://stream.laut.fm/' + station;
+    aud.src = 'https://stream.laut.fm/' + station_name;
     if (autoplay) {
-        aud.play();
+        aud.play().catch(() => console.log("Autoplay bloqueado por el navegador"));
         $('.play-pause').removeClass('fa-play').addClass('fa-stop');
     }
     $('.playbtn').on('click', function () {
@@ -164,18 +177,23 @@ function crawleLautApi(station_name) {
         $("#station_displayname, #api_lfm_display_name").html(data.display_name);
         $("#station_logo").attr('src', data.images.station_640x640);
         document.title = data.display_name.toUpperCase() + " - PLAYER";
+        // Favicon dinámico
+        let link = document.querySelector("link[rel*='icon']") || document.createElement('link');
+        link.type = 'image/x-icon'; link.rel = 'shortcut icon'; link.href = data.images.station;
+        document.getElementsByTagName('head')[0].appendChild(link);
     });
 }
 
 function appendTemplate(append_selector, track_nr, artist, title, jingle, cover_url) {
-    let template = `
+    const template = `
         <div class="col-md-4 mb-3">
-            <div class="card bg-dark text-white">
-                <img src="${cover_url}" class="card-img-top track-cover" alt="cover">
+            <div class="card bg-dark text-white h-100">
+                <img src="${cover_url}" class="card-img-top track-cover" style="aspect-ratio: 1/1; object-fit: cover;">
                 <div class="card-body p-2">
-                    <small class="text-muted">#${track_nr}</small>
+                    <small class="text-secondary">#${track_nr}</small>
                     <p class="card-text mb-0 text-truncate"><strong>${artist}</strong></p>
-                    <p class="card-text text-truncate">${title}</p>
+                    <p class="card-text text-truncate small">${title}</p>
+                    ${jingle ? '<span class="badge badge-info">Jingle</span>' : ''}
                 </div>
             </div>
         </div>`;
@@ -183,13 +201,21 @@ function appendTemplate(append_selector, track_nr, artist, title, jingle, cover_
 }
 
 // ==========================================
-// 5. INICIO
+// 6. INICIO (MOMENTO 0)
 // ==========================================
 
-if (typeof station !== 'undefined' && station) {
-    crawleLautApi(station);
-    syncPlayerData();
-    setTimeout(() => load_last_songs_fully(station), 600);
-}
+$(document).ready(function() {
+    if (typeof station !== 'undefined' && station) {
+        // Ejecución inmediata
+        crawleLautApi(station);
+        syncPlayerData();
+        
+        // El historial lo cargamos ligeramente después para no saturar la conexión inicial
+        setTimeout(() => {
+            load_last_songs_fully(station);
+        }, 300);
 
-setInterval(syncPlayerData, 8000);
+        // Intervalo de revisión cada 7 segundos (más eficiente)
+        setInterval(syncPlayerData, 7000);
+    }
+});
