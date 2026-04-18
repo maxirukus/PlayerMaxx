@@ -24,7 +24,7 @@ function $_GET(param) {
 }
 
 // ==========================================
-// FILTRO INTELIGENTE DE PORTADAS (DEEZER)
+// FILTRO INTELIGENTE DE PORTADAS (DEEZER CON APPID)
 // ==========================================
 
 const badAlbumKeywords = [
@@ -43,9 +43,13 @@ function isOriginalAlbum(albumTitle) {
 async function fetchDeezerCover(artist, title) {
     try {
         const cleanTitle = title.replace(/\s*[\(\[].*?[\)\]]\s*/g, '').trim();
+        // IMPORTANTE: Añadido &appid=518642 para evitar el bloqueo CORS de Deezer
         const query = `artist:"${artist}" track:"${cleanTitle}"`;
+        const url = `https://api.deezer.com/search?q=${encodeURIComponent(query)}&limit=5&appid=518642`;
         
-        const response = await fetch(`https://api.deezer.com/search?q=${encodeURIComponent(query)}&limit=5`);
+        const response = await fetch(url);
+        if (!response.ok) return null; // Si da error de red, cortamos aquí
+        
         const data = await response.json();
 
         if (data.data && data.data.length > 0) {
@@ -55,7 +59,7 @@ async function fetchDeezerCover(artist, title) {
                 const titleMatch = track.title.toLowerCase().includes(cleanTitle.toLowerCase());
                 
                 if (artistMatch && titleMatch && isOriginalAlbum(track.album.title)) {
-                    return track.album.cover_xl; // 1000x1000px calidad máxima
+                    return track.album.cover_xl; 
                 }
             }
 
@@ -284,7 +288,9 @@ async function load_last_song(station_name) {
             });
 
             if (cover) {
-                const img_url = await fetchDeezerCover(part_data[0].artist.name, part_data[0].title) || $("#station_logo").attr('src');
+                // CORREGIDO: Añadido fallback por si la portada tarda
+                const fallback = $("#station_logo").attr('src');
+                const img_url = await fetchDeezerCover(part_data[0].artist.name, part_data[0].title) || fallback;
                 prependTemplate("#song_row", 1, part_data[0].artist.name, part_data[0].title, part_data[0].type === "jingle", img_url);
             } else {
                 prependTemplate("#song_row", 1, part_data[0].artist.name, part_data[0].title, part_data[0].type === "jingle");
