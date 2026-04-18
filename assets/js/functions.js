@@ -15,78 +15,71 @@ function $_GET(param) {
 }
 
 // ==========================================
-// 1. MOTOR DE PORTADAS (MODO ULTRA EXACTO)
+// 1. MOTOR DE PORTADAS (MODO BALA DE PLATA - USA EL TYPE DE DEEZER)
 // ==========================================
-
-const badAlbumKeywords = [
-    // Español / Inglés básico
-    'greatest hits', 'best of', 'lo mejor de', 'los exitos de', 'grandes exitos',
-    'recopilatorio', 'coleccion', 'collection', 'essenciales', 'essential',
-    'video', 'videoclip', 'dvd', 'live', 'en vivo', 'acoustic', 'version',
-    'remaster', 'deluxe', 'edition', 'single', 'ep ', 'edición', 'ediciones',
-    // Nuevas exclusiones críticas que faltaban
-    'platinum', 'gold', 'diamond', 'ultimate', 'icon', 'classics', 'legend',
-    'the very best', 'number ones', 'numero 1', 'nº 1', 'no. 1',
-    'hits', 'exitos', 'éxitos', 'antología', 'antology', 'story', 'historia',
-    'anniversary', 'aniversario', 'tour edition', 'soundtrack', 'ost',
-    'special edition', 'edicion especial', 'reissue', 'reedición',
-    'unplugged', 'MTV', 'one hit wonders', 'top hits', 'super hits',
-    'all time', 'siempre', 'forever', 'love songs', 'baladas',
-    'karaoke', 'tributo', 'tribute', 'cover', 'para bailar', 'dance classics'
-];
-
-function isOriginalAlbum(albumTitle) {
-    if (!albumTitle) return false;
-    const lower = albumTitle.toLowerCase();
-    return !badAlbumKeywords.some(word => lower.includes(word));
-}
 
 async function fetchDeezerCover(artist, title) {
     try {
         const cleanTitle = title.replace(/\s*[\(\[].*?[\)\]]\s*/g, '').trim();
         const query = `artist:"${artist}" track:"${cleanTitle}"`;
-        // ---> CAMBIO CRÍTICO: Límite subido de 5 a 15 para encontrar el álbum original
-        const url = `https://api.deezer.com/search?q=${encodeURIComponent(query)}&limit=15&appid=518642`;
+        const url = `https://api.deezer.com/search?q=${encodeURIComponent(query)}&limit=10&appid=518642`;
         const response = await fetch(url);
         if (!response.ok) throw new Error("Error CORS");
         const data = await response.json();
 
         if (data.data && data.data.length > 0) {
-            // 1. Búsqueda estricta (Artista exacto + Título + Álbum original)
+            
+            // PRIORIDAD 1: Artista exacto + Título + Que sea estrictamente un "album" (Descarta "compilation" o "single")
             for (let track of data.data) {
                 const artistMatch = track.artist.name.toLowerCase() === artist.toLowerCase();
                 const titleMatch = track.title.toLowerCase().includes(cleanTitle.toLowerCase());
-                if (artistMatch && titleMatch && isOriginalAlbum(track.album.title)) {
+                // ---> LA MAGIA: track.album.type === 'album' significa que es el disco de estudio original
+                if (artistMatch && titleMatch && track.album.type === 'album') {
                     return track.album.cover_xl; 
                 }
             }
-            // 2. Búsqueda flexible (Si el artista tiene variaciones en el nombre)
+
+            // PRIORIDAD 2: Artista flexible (por si hay feats) + Tipo "album"
             for (let track of data.data) {
                 const titleMatch = track.title.toLowerCase().includes(cleanTitle.toLowerCase());
-                if (titleMatch && isOriginalAlbum(track.album.title)) {
+                if (titleMatch && track.album.type === 'album') {
+                    return track.album.cover_xl;
+                }
+            }
+
+            // PRIORIDAD 3: Si NO hay ningún "album", buscar un "single" (A veces las canciones solo salieron como single)
+            for (let track of data.data) {
+                const artistMatch = track.artist.name.toLowerCase() === artist.toLowerCase();
+                const titleMatch = track.title.toLowerCase().includes(cleanTitle.toLowerCase());
+                if (artistMatch && titleMatch && track.album.type === 'single') {
                     return track.album.cover_xl;
                 }
             }
         }
     } catch (error) { }
+    
+    // Si Deezer no devuelve nada claro, pasamos a iTunes
     return await fetchItunesSafeCover(artist, title);
 }
 
 async function fetchItunesSafeCover(artist, title) {
     try {
         const query = encodeURIComponent(artist + " " + title);
-        // ---> Límite subido a 15 en iTunes también
-        const url = `https://itunes.apple.com/search?term=${query}&entity=song&limit=15`;
+        const url = `https://itunes.apple.com/search?term=${query}&entity=song&limit=10`;
         const response = await fetch(url);
         const data = await response.json();
         if (data.resultCount > 0) {
-            // Buscar estrictamente un álbum original en iTunes
+            // En iTunes nos seguimos fiando del nombre del álbum
+            const badWords = ['greatest hits', 'best of', 'lo mejor de', 'los exitos', 'grandes exitos', 'recopilatorio', 'coleccion', 'collection', 'essential', 'platinum', 'gold', 'number ones', 'the very best', 'icon', 'legend'];
+            
             for (let track of data.results) {
-                if (track.collectionName && isOriginalAlbum(track.collectionName)) {
+                const albumLower = (track.collectionName || "").toLowerCase();
+                const isBad = badWords.some(word => albumLower.includes(word));
+                // Si el álbum existe y NO contiene palabras de recopilatorio
+                if (track.collectionName && !isBad) {
                     return track.artworkUrl100.replace('100x100', '600x600');
                 }
             }
-            // Si no hay más remedio, usar la primera portada
             return data.results[0].artworkUrl100.replace('100x100', '600x600');
         }
     } catch (error) { }
@@ -97,7 +90,6 @@ function updateCoverImages(img_url, title, artist) {
     const altText = `${title}, ${artist}`;
     $("#cover-background, #cover").attr({ src: img_url, alt: altText, width: 320, height: 320 });
 }
-
 // ==========================================
 // 2. CORE LAUT.FM
 // ==========================================
