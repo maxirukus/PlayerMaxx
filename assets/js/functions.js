@@ -1,3 +1,10 @@
+Aquí tienes el código JavaScript **completo, limpio y definitivo**. 
+
+He unificado todo, he borrado los restos de iTunes viejos que ya no hacían falta, he aplicado el sistema híbrido (Deezer intenta la original, iTunes entra si el navegador bloquea a Deezer por CORS) y he dejado los `console.log` para que puedas ver en tu navegador cómo trabaja.
+
+Cópialo y reemplaza **TODO** tu archivo JavaScript por esto:
+
+```javascript
 // ==========================================
 // VARIABLES GLOBALES (Asegúrate de tenerlas definidas en tu HTML)
 // let station = "tu_emisora";
@@ -24,7 +31,7 @@ function $_GET(param) {
 }
 
 // ==========================================
-// FILTRO INTELIGENTE DE PORTADAS (DEEZER CON APPID)
+// MOTOR INTELIGENTE DE PORTADAS (HÍBRIDO DEEZER + ITUNES)
 // ==========================================
 
 const badAlbumKeywords = [
@@ -43,39 +50,62 @@ function isOriginalAlbum(albumTitle) {
 async function fetchDeezerCover(artist, title) {
     try {
         const cleanTitle = title.replace(/\s*[\(\[].*?[\)\]]\s*/g, '').trim();
-        // IMPORTANTE: Añadido &appid=518642 para evitar el bloqueo CORS de Deezer
         const query = `artist:"${artist}" track:"${cleanTitle}"`;
         const url = `https://api.deezer.com/search?q=${encodeURIComponent(query)}&limit=5&appid=518642`;
         
         const response = await fetch(url);
-        if (!response.ok) return null; // Si da error de red, cortamos aquí
-        
+        if (!response.ok) throw new Error("Error de red o CORS");
         const data = await response.json();
 
         if (data.data && data.data.length > 0) {
-            // 1. Búsqueda estricta (Artista exacto + Título + Álbum original)
+            // 1. Búsqueda estricta (Artista exacto + Título + Álbum Original)
             for (let track of data.data) {
                 const artistMatch = track.artist.name.toLowerCase() === artist.toLowerCase();
                 const titleMatch = track.title.toLowerCase().includes(cleanTitle.toLowerCase());
-                
                 if (artistMatch && titleMatch && isOriginalAlbum(track.album.title)) {
+                    console.log(`✅ Deezer (Original): ${track.album.title}`);
                     return track.album.cover_xl; 
                 }
             }
-
-            // 2. Búsqueda flexible (Si el artista tiene features o variations en el nombre)
+            // 2. Búsqueda flexible (Artista con variaciones)
             for (let track of data.data) {
                 const titleMatch = track.title.toLowerCase().includes(cleanTitle.toLowerCase());
                 if (titleMatch && isOriginalAlbum(track.album.title)) {
+                    console.log(`✅ Deezer (Flex): ${track.album.title}`);
                     return track.album.cover_xl;
                 }
             }
-
-            // 3. Último recurso (Si todo falla, coge la primera portada disponible)
-            return data.data[0].album.cover_xl;
+            console.log(`⚠️ Deezer: Solo encontró recopilatorios para ${artist} - ${title}`);
         }
     } catch (error) {
-        console.error("Error buscando en Deezer:", error);
+        console.warn(`🚫 Deezer bloqueado por CORS. Usando iTunes para ${artist} - ${title}`);
+    }
+    
+    // RED DE SEGURIDAD: Usar iTunes si Deezer falla o no hay originales
+    return await fetchItunesSafeCover(artist, title);
+}
+
+async function fetchItunesSafeCover(artist, title) {
+    try {
+        const query = encodeURIComponent(artist + " " + title);
+        const url = `https://itunes.apple.com/search?term=${query}&entity=song&limit=5`;
+        const response = await fetch(url);
+        const data = await response.json();
+
+        if (data.resultCount > 0) {
+            // Buscar en iTunes un álbum que no sea recopilatorio
+            for (let track of data.results) {
+                if (track.collectionName && isOriginalAlbum(track.collectionName)) {
+                    console.log(`✅ iTunes (Original): ${track.collectionName}`);
+                    return track.artworkUrl100.replace('100x100', '600x600');
+                }
+            }
+            // Si todo falla, devolver la primera portada de todos modos
+            console.log(`⚠️ iTunes: Solo recopilatorios. Usando la primera portada.`);
+            return data.results[0].artworkUrl100.replace('100x100', '600x600');
+        }
+    } catch (error) {
+        console.error("Error buscando en iTunes:", error);
     }
     return null;
 }
@@ -204,7 +234,7 @@ function getWidth() {
 }
 
 // ==========================================
-// GESTIÓN DE PORTADAS Y METADATOS (MediaSession)
+// GESTIÓN DE PORTADAS Y METADATOS
 // ==========================================
 
 async function getCover(song_url, station_img) {
@@ -288,7 +318,6 @@ async function load_last_song(station_name) {
             });
 
             if (cover) {
-                // CORREGIDO: Añadido fallback por si la portada tarda
                 const fallback = $("#station_logo").attr('src');
                 const img_url = await fetchDeezerCover(part_data[0].artist.name, part_data[0].title) || fallback;
                 prependTemplate("#song_row", 1, part_data[0].artist.name, part_data[0].title, part_data[0].type === "jingle", img_url);
@@ -374,3 +403,4 @@ function replaceInPopover(DOMElement, data) {
         $(this).attr("data-content", data.title);
     });
 }
+```
