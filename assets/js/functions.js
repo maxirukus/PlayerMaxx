@@ -317,14 +317,15 @@ function replaceInPopover(DOMElement, data) {
 
 
 // ==========================================
-// 7. ARRANQUE DEFINITIVO (Usando jQuery para evitar errores de carga)
+// 7. ARRANQUE DEFINITIVO 
 // ==========================================
 
- $(function() { // Espera a que el HTML esté listo, sin importar dónde esté este script
+ $(function() { 
     if (typeof station !== 'undefined' && station) {
         crawleLautApi(station);
         syncPlayerData(); 
-        load_last_songs_fully(station);
+        // load_last_songs_fully ya se llama desde tu archivo HTML principal. 
+        // Llamarlo aquí también causa que se pinte todo por duplicado.
     }
 });
 
