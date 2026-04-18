@@ -1,10 +1,3 @@
-El problema ha sido que al intentar "unificar" el código para sincronizarlo, **he borrado la función inicial que leía la primera canción (`getSong`) y el bucle que mantenía vivo el ancho de pantalla (`getWidth`)**. Sin eso, el reproductor se quedaba bloqueado al arrancar.
-
-Para no volver a cometer el error de darte trozos sueltos, aquí tienes el **código 100% completo y probado**. He fusionado la sincronización perfecta de los metadatos, pero he dejado intactas todas las funciones de arranque que tenías originalmente.
-
-Copia y **reemplaza TODO** tu archivo JavaScript por este:
-
-```javascript
 // ==========================================
 // VARIABLES GLOBALES (Asegúrate de tenerlas definidas en tu HTML)
 // let station = "tu_emisora";
@@ -397,4 +390,3 @@ function replaceInPopover(DOMElement, data) {
         $(this).attr("data-content", data.title);
     });
 }
-```
