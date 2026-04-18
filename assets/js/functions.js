@@ -1,12 +1,5 @@
 // ==========================================
-// VARIABLES GLOBALES (Asegúrate de tenerlas definidas en tu HTML)
-// let station = "tu_emisora";
-// let sender = "tu_emisora";
-// let color = "ffffff";
-// let song_str = "";
-// let last_song_data_cache = [];
-// let cover = true;
-// let badges = true;
+// VARIABLES GLOBALES
 // ==========================================
 
 function $_GET(param) {
@@ -24,7 +17,7 @@ function $_GET(param) {
 }
 
 // ==========================================
-// 1. MOTOR INTELIGENTE DE PORTADAS (DEEZER + ITUNES)
+// 1. MOTOR DE PORTADAS ULTRA RÁPIDO (CON TIMEOUT DE 2 SEGUNDOS)
 // ==========================================
 
 const badAlbumKeywords = [
@@ -40,34 +33,42 @@ function isOriginalAlbum(albumTitle) {
     return !badAlbumKeywords.some(word => lower.includes(word));
 }
 
+// Función auxiliar: Evita que una petición lenta bloquee toda la web
+async function fetchWithTimeout(url, timeout = 2000) {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), timeout);
+    try {
+        const response = await fetch(url, { signal: controller.signal });
+        clearTimeout(timeoutId);
+        return response;
+    } catch (error) {
+        clearTimeout(timeoutId);
+        throw new Error("Timeout o error de red");
+    }
+}
+
 async function fetchDeezerCover(artist, title) {
     try {
         const cleanTitle = title.replace(/\s*[\(\[].*?[\)\]]\s*/g, '').trim();
         const query = `artist:"${artist}" track:"${cleanTitle}"`;
         const url = `https://api.deezer.com/search?q=${encodeURIComponent(query)}&limit=5&appid=518642`;
         
-        const response = await fetch(url);
-        if (!response.ok) throw new Error("Error de red o CORS");
+        const response = await fetchWithTimeout(url, 2000); // Máximo 2 segundos
+        if (!response.ok) throw new Error("Error HTTP");
         const data = await response.json();
 
         if (data.data && data.data.length > 0) {
             for (let track of data.data) {
                 const artistMatch = track.artist.name.toLowerCase() === artist.toLowerCase();
                 const titleMatch = track.title.toLowerCase().includes(cleanTitle.toLowerCase());
-                if (artistMatch && titleMatch && isOriginalAlbum(track.album.title)) {
-                    return track.album.cover_xl; 
-                }
+                if (artistMatch && titleMatch && isOriginalAlbum(track.album.title)) return track.album.cover_xl; 
             }
             for (let track of data.data) {
                 const titleMatch = track.title.toLowerCase().includes(cleanTitle.toLowerCase());
-                if (titleMatch && isOriginalAlbum(track.album.title)) {
-                    return track.album.cover_xl;
-                }
+                if (titleMatch && isOriginalAlbum(track.album.title)) return track.album.cover_xl;
             }
         }
-    } catch (error) {
-        // Si falla Deezer por CORS, pasamos a iTunes
-    }
+    } catch (error) { /* Si falla o tarda más de 2s, pasamos a iTunes */ }
     return await fetchItunesSafeCover(artist, title);
 }
 
@@ -75,7 +76,7 @@ async function fetchItunesSafeCover(artist, title) {
     try {
         const query = encodeURIComponent(artist + " " + title);
         const url = `https://itunes.apple.com/search?term=${query}&entity=song&limit=5`;
-        const response = await fetch(url);
+        const response = await fetchWithTimeout(url, 2000); // Máximo 2 segundos
         const data = await response.json();
 
         if (data.resultCount > 0) {
@@ -86,9 +87,7 @@ async function fetchItunesSafeCover(artist, title) {
             }
             return data.results[0].artworkUrl100.replace('100x100', '600x600');
         }
-    } catch (error) {
-        console.error("Error buscando portada de respaldo:", error);
-    }
+    } catch (error) { /* Silencio */ }
     return null;
 }
 
@@ -97,9 +96,7 @@ async function fetchCoverImage(title, artist, fallbackImg) {
         if (!title || !artist) return fallbackImg;
         const coverUrl = await fetchDeezerCover(artist, title);
         if (coverUrl) return coverUrl;
-    } catch (error) {
-        console.error("Error en fetchCoverImage:", error);
-    }
+    } catch (error) { }
     return fallbackImg;
 }
 
@@ -144,11 +141,8 @@ function setStationInformation(apiData) {
 
 function changeFavicon(apiData) {
     document.head || (document.head = document.getElementsByTagName('head')[0]);
-    let link = document.createElement('link'),
-        oldLink = document.getElementById('dynamic-favicon');
-    link.id = 'dynamic-favicon';
-    link.rel = 'shortcut icon';
-    link.href = apiData.images.station;
+    let link = document.createElement('link'), oldLink = document.getElementById('dynamic-favicon');
+    link.id = 'dynamic-favicon'; link.rel = 'shortcut icon'; link.href = apiData.images.station;
     if (oldLink) document.head.removeChild(oldLink);
     document.head.appendChild(link);
 }
@@ -174,9 +168,7 @@ function crawleLautApi(station_name) {
         changeFavicon(data);
         createWebApp(data);
         document.title = data.display_name.toUpperCase() + " - PLAYER";
-        if (typeof station_info !== 'undefined' && station_info) {
-            setStationInformation(data);
-        }
+        if (typeof station_info !== 'undefined' && station_info) setStationInformation(data);
     });
 }
 
@@ -194,33 +186,12 @@ function audiobtn(autoplay, station) {
         $('.icon.audio').removeClass('hidden');
     }
     $('.playbtn').on('click', function () {
-        if (aud.paused) {
-            aud.play();
-            $('.play-pause').removeClass('fa-play').addClass('fa-stop');
-            $('.icon.audio').removeClass('hidden');
-        } else {
-            aud.pause();
-            $('.play-pause').removeClass('fa-stop').addClass('fa-play');
-            $('.icon.audio').addClass('hidden');
-        }
+        if (aud.paused) { aud.play(); $('.play-pause').removeClass('fa-play').addClass('fa-stop'); $('.icon.audio').removeClass('hidden'); }
+        else { aud.pause(); $('.play-pause').removeClass('fa-stop').addClass('fa-play'); $('.icon.audio').addClass('hidden'); }
     });
     $('.mutebtn').on('click', function () {
-        if (aud.muted == false) {
-            aud.muted = true;
-            $('.mute-unmute').removeClass('fa-volume-up').addClass('fa-volume-mute').addClass('muted');
-        } else {
-            aud.muted = false;
-            $('.mute-unmute').removeClass('fa-volume-mute').removeClass('muted').addClass('fa-volume-up');
-        }
-    });
-}
-
-function getSong(station_name) {
-    $.getJSON("https://api.laut.fm/station/" + station_name + "/current_song", function (current) {
-        if (song_str !== (current.title + " " + current.artist.name)) {
-            song_str = current.title + " " + current.artist.name;
-            $("#api_lfm_current_song1").html("<strong>" + current.artist.name + "</strong>" + "<br>" + current.title);
-        }
+        if (aud.muted == false) { aud.muted = true; $('.mute-unmute').removeClass('fa-volume-up').addClass('fa-volume-mute').addClass('muted'); }
+        else { aud.muted = false; $('.mute-unmute').removeClass('fa-volume-mute').removeClass('muted').addClass('fa-volume-up'); }
     });
 }
 
@@ -231,7 +202,7 @@ function getWidth() {
 }
 
 // ==========================================
-// 4. SINCRONIZACIÓN PERFECTA Y SIN DOBLE CARGA
+// 4. SINCRONIZACIÓN
 // ==========================================
 
 let currentTrackStr = "";
@@ -243,24 +214,21 @@ async function syncPlayerData() {
         getLiveStatus(current);
         
         const newTrackStr = `${current.title} - ${current.artist.name}`;
-        
         if (currentTrackStr === newTrackStr) return;
         
-        // ¡CANCION NUEVA DETECTADA!
         currentTrackStr = newTrackStr;
         song_str = current.title + " " + current.artist.name;
         
-        // 1. Actualizar texto principal
+        // 1. Pintar texto al instante
         $("#api_lfm_current_song1").html("<strong>" + current.artist.name + "</strong>" + "<br>" + current.title);
         
-        // 2. Buscar portada (Una sola vez sirve para todo)
+        // 2. Buscar portada (Máx 2s)
         const station_img = $("#station_logo").attr('src');
         const img_url = await fetchCoverImage(current.title, current.artist.name, station_img);
         
-        // Pintar en la web
         updateCoverImages(img_url, current.title, current.artist.name);
         
-        // Pintar en el reproductor del móvil (Usamos la misma URL, no volvemos a buscar)
+        // 3. Sincronizar móvil
         if ('mediaSession' in navigator) {
             const artworkToUse = img_url || "https://via.placeholder.com/640";
             navigator.mediaSession.metadata = new MediaMetadata({
@@ -270,18 +238,12 @@ async function syncPlayerData() {
             });
         }
         
-        // 3. Actualizar historial
         load_last_song(station);
-
-    } catch (error) {
-        console.error("Error sincronizando reproductor:", error);
-    }
+    } catch (error) { console.error("Error sincronizando:", error); }
 }
 
-setInterval(syncPlayerData, 5000);
-
 // ==========================================
-// 5. HISTORIAL (CARGA PARALELA ULTRA RÁPIDA)
+// 5. HISTORIAL (CARGA PARALELA CON TIMEOUT)
 // ==========================================
 
 async function load_last_song(station_name) {
@@ -306,9 +268,7 @@ async function load_last_song(station_name) {
                 prependTemplate("#song_row", 1, part_data[0].artist.name, part_data[0].title, part_data[0].type === "jingle");
             }
         }
-    } catch (error) {
-        console.error("Error cargando la última canción:", error);
-    }
+    } catch (error) { console.error("Error cargando la última canción:", error); }
     $('[data-toggle="popover"]').popover({ trigger: 'focus', html: true });
 }
 
@@ -320,28 +280,24 @@ async function load_last_songs_fully(station_name) {
         last_song_data_cache = [...full_data];
         full_data.shift();
 
-        // ---> MAGIA DE LA VELOCIDAD: Promise.all
-        // En lugar de buscarlas de 1 en 1 (10 seg), las busca TODAS a la vez (1 seg)
-        const portadasPromesas = full_data.map(async (song) => {
-            if (cover) {
-                return await fetchDeezerCover(song.artist.name, song.title) || $("#station_logo").attr("src");
-            }
-            return $("#station_logo").attr("src");
-        });
+        const fallback = $("#station_logo").attr("src");
 
-        // Esperamos a que TODAS las portadas terminen de descargar al mismo tiempo
+        // Lanzar TODAS las peticiones a la vez, cortando cada una a los 2 segundos si se atascan
+        const portadasPromesas = full_data.map(song => 
+            cover ? fetchDeezerCover(song.artist.name, song.title) : Promise.resolve(fallback)
+        );
+
+        // Si alguna pasa de 2s, no bloquea a las demás, da error y usamos el fallback
         const portadas = await Promise.all(portadasPromesas);
 
-        // Y luego pintamos el HTML de golpe
+        // Pintar todo de golpe
         full_data.forEach((song, index) => {
-            const rowIndex = index + 2;
-            const isJingle = song.type === "jingle";
-            appendTemplate("#song_row", rowIndex, song.artist.name, song.title, isJingle, portadas[index]);
+            appendTemplate("#song_row", index + 2, song.artist.name, song.title, song.type === "jingle", portadas[index] || fallback);
         });
 
         $('[data-toggle="popover"]').popover({ trigger: 'focus', html: true });
     } catch (error) {
-        console.error(`Error al cargar canciones desde Laut.fm para la estación: ${station_name}`, error);
+        console.error(`Error cargando historial completo:`, error);
     }
 }
 
@@ -351,40 +307,20 @@ async function load_last_songs_fully(station_name) {
 
 function appendTemplate(append_selector, track_nr, artist, title, jingle = false, cover_url = false) {
     let template = !cover_url ? "#song_detailed" : "#song_detailed_cover";
-    let appended = $(append_selector).append(
-        $(template).html()
-            .replace("{{track_nr}}", track_nr)
-            .replace("{{artist}}", artist)
-            .replace("{{title}}", title)
-    );
-    if (cover_url) {
-        appended.find('[src*="{{cover}}"]').each(function () {
-            $(this).attr("src", cover_url);
-        });
-    }
+    let appended = $(append_selector).append($(template).html().replace("{{track_nr}}", track_nr).replace("{{artist}}", artist).replace("{{title}}", title));
+    if (cover_url) appended.find('[src*="{{cover}}"]').each(function () { $(this).attr("src", cover_url); });
     replaceInPopover(appended, { artist: artist, title: title, jingle: jingle });
 }
 
 function prependTemplate(prepend_selector, track_nr, artist, title, jingle = false, cover_url = false) {
     let template = !cover_url ? "#song_detailed" : "#song_detailed_cover";
-    let prepended = $(prepend_selector).prepend(
-        $(template).html()
-            .replace("{{track_nr}}", track_nr)
-            .replace("{{artist}}", artist)
-            .replace("{{title}}", title)
-    );
-    if (cover_url) {
-        prepended.find('[src*="{{cover}}"]').each(function () {
-            $(this).attr("src", cover_url);
-        });
-    }
+    let prepended = $(prepend_selector).prepend($(template).html().replace("{{track_nr}}", track_nr).replace("{{artist}}", artist).replace("{{title}}", title));
+    if (cover_url) prepended.find('[src*="{{cover}}"]').each(function () { $(this).attr("src", cover_url); });
     replaceInPopover(prepended, { artist: artist, title: title, jingle: jingle });
 }
 
 function replaceInPopover(DOMElement, data) {
-    DOMElement.find('[title*="{{artist}}"]').each(function () {
-        $(this).attr("title", data.artist);
-    });
+    DOMElement.find('[title*="{{artist}}"]').each(function () { $(this).attr("title", data.artist); });
     DOMElement.find('[data-content*="{{title}}"]').each(function () {
         if (typeof badges !== 'undefined' && badges) {
             data.jingle ? data.title += '<br /><span class="badge badge-pill badge-info">Jingle</span>' : data.title += '<br /><span class="badge badge-pill badge-danger">Musik</span>';
@@ -392,3 +328,18 @@ function replaceInPopover(DOMElement, data) {
         $(this).attr("data-content", data.title);
     });
 }
+
+
+// ==========================================
+// 7. ARRANQUE INMEDIATO (SIN ESPERAR 5 SEGUNDOS)
+// ==========================================
+
+// Forzamos la primera carga instantánea nada más cargar el script
+if (typeof station !== 'undefined' && station) {
+    syncPlayerData(); 
+    load_last_songs_fully(station);
+    crawleLautApi(station);
+}
+
+// Luego dejamos el intervalo para que siga trabajando en segundo plano
+setInterval(syncPlayerData, 5000);
