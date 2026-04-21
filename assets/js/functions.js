@@ -20,14 +20,14 @@ function $_GET(param) {
 
 function extractPrimaryArtist(fullArtist) {
     const separators = [
-        /\s+[&]\s+/i,           // " & "
-        /\s+feat\.?\s+/i,       // "feat." / "feat "
-        /\s+ft\.?\s+/i,         // "ft." / "ft "
-        /\s+featuring\s+/i,     // "featuring"
-        /\s+,\s+/,              // ", "
-        /\s+x\s+/i,             // " x " (colaboraciones)
-        /\s+vs\.?\s+/i,         // "vs." / "vs "
-        /\s+with\s+/i           // "with"
+        /\s+[&]\s+/i,
+        /\s+feat\.?\s+/i,
+        /\s+ft\.?\s+/i,
+        /\s+featuring\s+/i,
+        /\s+,\s+/,
+        /\s+x\s+/i,
+        /\s+vs\.?\s+/i,
+        /\s+with\s+/i
     ];
 
     for (const sep of separators) {
@@ -39,18 +39,13 @@ function extractPrimaryArtist(fullArtist) {
     return fullArtist;
 }
 
-// Comparación flexible de artistas
 function artistMatches(deezerArtist, searchArtist) {
     const a = deezerArtist.toLowerCase().trim();
     const b = searchArtist.toLowerCase().trim();
 
-    // Coincidencia exacta
     if (a === b) return true;
-
-    // Uno contiene al otro
     if (a.includes(b) || b.includes(a)) return true;
 
-    // El artista principal coincide
     const primaryB = extractPrimaryArtist(searchArtist).toLowerCase();
     if (a.includes(primaryB) || primaryB.includes(a)) return true;
 
@@ -68,7 +63,6 @@ function coverKey(artist, title) {
     return (artist + "||" + title).toLowerCase();
 }
 
-// Limitador de concurrencia (máx. 3 peticiones simultáneas)
 const MAX_CONCURRENT = 3;
 let activeRequests = 0;
 const requestQueue = [];
@@ -95,10 +89,7 @@ function enqueueRequest(fn) {
 async function fetchDeezerCover(artist, title) {
     const key = coverKey(artist, title);
 
-    // Devolver de caché si ya la tenemos
     if (coverCache.has(key)) return coverCache.get(key);
-
-    // Deduplicación: si ya hay una petición en curso, esperarla
     if (pendingRequests.has(key)) return pendingRequests.get(key);
 
     const promise = _fetchCoverMultiStrategy(artist, title, key);
@@ -116,21 +107,17 @@ async function _fetchCoverMultiStrategy(artist, title, key) {
     const primaryArtist = extractPrimaryArtist(artist);
     const isFullArtistDifferent = primaryArtist !== artist;
 
-    // ESTRATEGIA 1: Artista completo + Título
     let result = await enqueueRequest(() => _fetchFromDeezer(artist, cleanTitle));
     if (result) { coverCache.set(key, result); return result; }
 
-    // ESTRATEGIA 2: Artista principal + Título (para "Edward Maya" en vez de "Edward Maya & Vika Jigulina")
     if (isFullArtistDifferent) {
         result = await enqueueRequest(() => _fetchFromDeezer(primaryArtist, cleanTitle));
         if (result) { coverCache.set(key, result); return result; }
     }
 
-    // ESTRATEGIA 3: Solo título (sin filtro de artista), verificar después
     result = await enqueueRequest(() => _fetchFromDeezerTrackOnly(cleanTitle, artist));
     if (result) { coverCache.set(key, result); return result; }
 
-    // ESTRATEGIA 4: iTunes como último recurso
     const itunesResult = await fetchItunesSafeCover(artist, title);
     coverCache.set(key, itunesResult || null);
     return itunesResult;
@@ -154,7 +141,6 @@ async function _fetchFromDeezer(artist, title) {
     return null;
 }
 
-// Búsqueda solo por título (sin filtro de artista en la query)
 async function _fetchFromDeezerTrackOnly(title, originalArtist) {
     try {
         const query = `track:"${title}"`;
@@ -173,7 +159,6 @@ async function _fetchFromDeezerTrackOnly(title, originalArtist) {
     return null;
 }
 
-// Selección inteligente de portada (1 solo bucle en vez de 3)
 function _pickBestCover(data, artist, title) {
     if (!data.data || data.data.length === 0) return null;
 
@@ -190,28 +175,23 @@ function _pickBestCover(data, artist, title) {
 
         if (!titleMatch) continue;
 
-        // Mejor resultado: artista coincide + álbum de estudio
         if (artistMatch && track.album.type === 'album') {
             return track.album.cover_xl;
         }
 
-        // Álbum de estudio pero artista no coincide exactamente
         if (track.album.type === 'album' && !albumFlexMatch) {
             albumFlexMatch = track.album.cover_xl;
         }
 
-        // Single con artista coincidente
         if (artistMatch && track.album.type === 'single' && !singleExactMatch) {
             singleExactMatch = track.album.cover_xl;
         }
 
-        // Cualquier resultado con artista coincidente
         if (artistMatch && !anyMatch) {
             anyMatch = track.album.cover_xl;
         }
     }
 
-    // Prioridad: album flexible > single exacto > cualquiera
     return albumFlexMatch || singleExactMatch || anyMatch;
 }
 
@@ -329,7 +309,7 @@ function getWidth() {
 }
 
 // ==========================================
-// 4. SINCRONIZACIÓN
+// 4. SINCRONIZACIÓN (SIN FLASH)
 // ==========================================
 
 let currentTrackStr = "";
@@ -356,22 +336,28 @@ async function syncPlayerData() {
         const cachedCover = coverCache.get(key);
 
         if (cachedCover) {
-            // Portada ya conocida: mostrarla al instante
+            // Portada ya en caché: mostrarla al instante (sin flash)
             updateCoverImages(cachedCover, current.title, current.artist.name);
-        } else {
-            // Portada desconocida: mostrar logo mientras se busca
+            if ('mediaSession' in navigator) {
+                navigator.mediaSession.metadata = new MediaMetadata({
+                    title: current.title,
+                    artist: current.artist.name,
+                    artwork: [{ src: cachedCover, sizes: "1000x1000", type: "image/jpeg" }]
+                });
+            }
+        } else if (isFirstLoad) {
+            // Primera carga: no hay portada anterior, mostramos el logo
             updateCoverImages(station_img, current.title, current.artist.name);
+            if ('mediaSession' in navigator) {
+                navigator.mediaSession.metadata = new MediaMetadata({
+                    title: current.title,
+                    artist: current.artist.name,
+                    artwork: [{ src: station_img, sizes: "1000x1000", type: "image/jpeg" }]
+                });
+            }
         }
-
-        // Media Session
-        const artworkSrc = cachedCover || station_img;
-        if ('mediaSession' in navigator) {
-            navigator.mediaSession.metadata = new MediaMetadata({
-                title: current.title,
-                artist: current.artist.name,
-                artwork: [{ src: artworkSrc, sizes: "1000x1000", type: "image/jpeg" }]
-            });
-        }
+        // Si NO es la primera carga y NO hay caché:
+        // No tocamos la imagen. Se sigue viendo la portada de la canción anterior. Sin flash.
 
         // 3. Buscar portada real en segundo plano (si no está en caché)
         if (!cachedCover) {
@@ -419,11 +405,9 @@ async function load_last_song(station_name) {
                 const key = coverKey(part_data[0].artist.name, part_data[0].title);
                 const cached = coverCache.get(key);
 
-                // Si ya en caché, pintar directamente la portada real
                 const imgToUse = cached || fallback;
                 prependTemplate("#song_row", 1, part_data[0].artist.name, part_data[0].title, part_data[0].type === "jingle", imgToUse);
 
-                // Solo buscar si NO está en caché
                 if (!cached) {
                     fetchDeezerCover(part_data[0].artist.name, part_data[0].title).then(img_url => {
                         if (img_url) $('#song_row').children().first().find('img').attr('src', img_url);
@@ -447,7 +431,6 @@ async function load_last_songs_fully(station_name) {
 
         const fallback = $("#station_logo").attr("src");
 
-        // Pintar historial usando caché cuando esté disponible
         full_data.forEach((song, index) => {
             const key = coverKey(song.artist.name, song.title);
             const cached = coverCache.get(key);
@@ -455,7 +438,6 @@ async function load_last_songs_fully(station_name) {
             appendTemplate("#song_row", index + 2, song.artist.name, song.title, song.type === "jingle", imgToUse);
         });
 
-        // Buscar portadas solo para las que NO están en caché
         if (cover) {
             full_data.forEach((song, index) => {
                 const key = coverKey(song.artist.name, song.title);
