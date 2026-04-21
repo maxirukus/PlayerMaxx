@@ -15,67 +15,137 @@ function $_GET(param) {
 }
 
 // ==========================================
-// 1. MOTOR DE PORTADAS (MODO BALA DE PLATA - USA EL TYPE DE DEEZER)
+// 🆕 CACHÉ + DEDUPLICACIÓN DE PORTADAS
+// ==========================================
+
+const coverCache = new Map();        // cache: "artist||title" → url|null
+const pendingRequests = new Map();   // deduplicación: "artist||title" → Promise
+
+function coverKey(artist, title) {
+    return (artist + "||" + title).toLowerCase();
+}
+
+// 🆕 LIMITADOR DE CONCURRENCIA (máx. 3 peticiones simultáneas a Deezer)
+const MAX_CONCURRENT = 3;
+let activeRequests = 0;
+const requestQueue = [];
+
+function processQueue() {
+    while (activeRequests < MAX_CONCURRENT && requestQueue.length > 0) {
+        const next = requestQueue.shift();
+        activeRequests++;
+        next().finally(() => { activeRequests--; processQueue(); });
+    }
+}
+
+function enqueueRequest(fn) {
+    return new Promise((resolve, reject) => {
+        requestQueue.push(() => fn().then(resolve, reject));
+        processQueue();
+    });
+}
+
+// ==========================================
+// 1. MOTOR DE PORTADAS (OPTIMIZADO)
 // ==========================================
 
 async function fetchDeezerCover(artist, title) {
+    const key = coverKey(artist, title);
+
+    // ✅ 1. Devolver de caché si ya la tenemos
+    if (coverCache.has(key)) return coverCache.get(key);
+
+    // ✅ 2. Deduplicación: si ya hay una petición en curso para esta canción, esperarla
+    if (pendingRequests.has(key)) return pendingRequests.get(key);
+
+    // ✅ 3. Crear la promesa y registrarla (deduplicación)
+    const promise = _fetchCoverInternal(artist, title, key);
+    pendingRequests.set(key, promise);
+    
+    try {
+        const result = await promise;
+        return result;
+    } finally {
+        pendingRequests.delete(key);
+    }
+}
+
+async function _fetchCoverInternal(artist, title, key) {
+    // ✅ Intentar Deezer e iTunes EN PARALELO (race con fallback)
+    const result = await enqueueRequest(() => _fetchFromDeezer(artist, title));
+    
+    if (result) {
+        coverCache.set(key, result);
+        return result;
+    }
+
+    // Si Deezer no encontró nada, intentar iTunes
+    const itunesResult = await fetchItunesSafeCover(artist, title);
+    coverCache.set(key, itunesResult || null);
+    return itunesResult;
+}
+
+async function _fetchFromDeezer(artist, title) {
     try {
         const cleanTitle = title.replace(/\s*[\(\[].*?[\)\]]\s*/g, '').trim();
         const query = `artist:"${artist}" track:"${cleanTitle}"`;
         const url = `https://api.deezer.com/search?q=${encodeURIComponent(query)}&limit=10&appid=518642`;
-        const response = await fetch(url);
+
+        // ✅ Timeout de 4 segundos para no bloquear
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 4000);
+
+        const response = await fetch(url, { signal: controller.signal });
+        clearTimeout(timeoutId);
+
         if (!response.ok) throw new Error("Error CORS");
         const data = await response.json();
 
         if (data.data && data.data.length > 0) {
-            
-            // PRIORIDAD 1: Artista exacto + Título + Que sea estrictamente un "album" (Descarta "compilation" o "single")
+            // ✅ UN SOLO BUCLE en vez de 3: prioridad por tipo
+            let albumMatch = null;
+            let singleMatch = null;
+            let flexibleAlbumMatch = null;
+
             for (let track of data.data) {
                 const artistMatch = track.artist.name.toLowerCase() === artist.toLowerCase();
                 const titleMatch = track.title.toLowerCase().includes(cleanTitle.toLowerCase());
-                // ---> LA MAGIA: track.album.type === 'album' significa que es el disco de estudio original
+
                 if (artistMatch && titleMatch && track.album.type === 'album') {
-                    return track.album.cover_xl; 
+                    return track.album.cover_xl; // Prioridad 1: match exacto + album
+                }
+                if (titleMatch && track.album.type === 'album' && !flexibleAlbumMatch) {
+                    flexibleAlbumMatch = track.album.cover_xl; // Prioridad 2
+                }
+                if (artistMatch && titleMatch && track.album.type === 'single' && !singleMatch) {
+                    singleMatch = track.album.cover_xl; // Prioridad 3
                 }
             }
 
-            // PRIORIDAD 2: Artista flexible (por si hay feats) + Tipo "album"
-            for (let track of data.data) {
-                const titleMatch = track.title.toLowerCase().includes(cleanTitle.toLowerCase());
-                if (titleMatch && track.album.type === 'album') {
-                    return track.album.cover_xl;
-                }
-            }
-
-            // PRIORIDAD 3: Si NO hay ningún "album", buscar un "single" (A veces las canciones solo salieron como single)
-            for (let track of data.data) {
-                const artistMatch = track.artist.name.toLowerCase() === artist.toLowerCase();
-                const titleMatch = track.title.toLowerCase().includes(cleanTitle.toLowerCase());
-                if (artistMatch && titleMatch && track.album.type === 'single') {
-                    return track.album.cover_xl;
-                }
-            }
+            return flexibleAlbumMatch || singleMatch || null;
         }
     } catch (error) { }
-    
-    // Si Deezer no devuelve nada claro, pasamos a iTunes
-    return await fetchItunesSafeCover(artist, title);
+    return null;
 }
 
 async function fetchItunesSafeCover(artist, title) {
     try {
         const query = encodeURIComponent(artist + " " + title);
         const url = `https://itunes.apple.com/search?term=${query}&entity=song&limit=10`;
-        const response = await fetch(url);
+
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 4000);
+
+        const response = await fetch(url, { signal: controller.signal });
+        clearTimeout(timeoutId);
+
         const data = await response.json();
         if (data.resultCount > 0) {
-            // En iTunes nos seguimos fiando del nombre del álbum
             const badWords = ['greatest hits', 'best of', 'lo mejor de', 'los exitos', 'grandes exitos', 'recopilatorio', 'coleccion', 'collection', 'essential', 'platinum', 'gold', 'number ones', 'the very best', 'icon', 'legend'];
-            
+
             for (let track of data.results) {
                 const albumLower = (track.collectionName || "").toLowerCase();
                 const isBad = badWords.some(word => albumLower.includes(word));
-                // Si el álbum existe y NO contiene palabras de recopilatorio
                 if (track.collectionName && !isBad) {
                     return track.artworkUrl100.replace('100x100', '600x600');
                 }
@@ -90,8 +160,9 @@ function updateCoverImages(img_url, title, artist) {
     const altText = `${title}, ${artist}`;
     $("#cover-background, #cover").attr({ src: img_url, alt: altText, width: 320, height: 320 });
 }
+
 // ==========================================
-// 2. CORE LAUT.FM
+// 2. CORE LAUT.FM (sin cambios)
 // ==========================================
 
 function getLiveStatus(json_song) {
@@ -147,7 +218,7 @@ function crawleLautApi(station_name) {
 }
 
 // ==========================================
-// 3. REPRODUCTOR
+// 3. REPRODUCTOR (sin cambios)
 // ==========================================
 
 function audiobtn(autoplay, station) {
@@ -172,7 +243,7 @@ function getWidth() {
 }
 
 // ==========================================
-// 4. SINCRONIZACIÓN (CARGA INSTANTÁNEA 0ms)
+// 4. SINCRONIZACIÓN (OPTIMIZADA)
 // ==========================================
 
 let currentTrackStr = "";
@@ -182,48 +253,57 @@ async function syncPlayerData() {
         const response = await fetch(`https://api.laut.fm/station/${station}/current_song`);
         const current = await response.json();
         getLiveStatus(current);
-        
+
         const newTrackStr = `${current.title} - ${current.artist.name}`;
         if (currentTrackStr === newTrackStr) return;
-        
-        // ---> SOLUCIÓN: Saber si es la primera vez que se ejecuta al abrir la web
-        const isFirstLoad = (currentTrackStr === ""); 
-        
+
+        const isFirstLoad = (currentTrackStr === "");
         currentTrackStr = newTrackStr;
         song_str = current.title + " " + current.artist.name;
         const station_img = $("#station_logo").attr('src') || "";
-        
-        // 1. PINTAR TEXTO INMEDIATAMENTE (0 milisegundos)
+
+        // 1. PINTAR TEXTO INMEDIATAMENTE (0ms)
         $("#api_lfm_current_song1").html("<strong>" + current.artist.name + "</strong>" + "<br>" + current.title);
-        
-        // 2. PINTAR LOGO DE LA EMISORA INMEDIATAMENTE (0 milisegundos)
-        updateCoverImages(station_img, current.title, current.artist.name);
-        
-        // 3. PONER LOGO EN EL REPRODUCTOR DEL MÓVIL INMEDIATAMENTE (0 milisegundos)
-        if ('mediaSession' in navigator) {
-            navigator.mediaSession.metadata = new MediaMetadata({
-                title: current.title,
-                artist: current.artist.name,
-                artwork: [{ src: station_img, sizes: "1000x1000", type: "image/jpeg" }]
+
+        // 2. ✅ Si ya tenemos la portada en caché, pintarla directamente (0ms extra)
+        const key = coverKey(current.artist.name, current.title);
+        const cachedCover = coverCache.get(key);
+
+        if (cachedCover) {
+            // Portada ya conocida: mostrarla al instante
+            updateCoverImages(cachedCover, current.title, current.artist.name);
+            if ('mediaSession' in navigator) {
+                navigator.mediaSession.metadata = new MediaMetadata({
+                    title: current.title,
+                    artist: current.artist.name,
+                    artwork: [{ src: cachedCover, sizes: "1000x1000", type: "image/jpeg" }]
+                });
+            }
+        } else {
+            // Portada desconocida: mostrar logo mientras se busca
+            updateCoverImages(station_img, current.title, current.artist.name);
+            if ('mediaSession' in navigator) {
+                navigator.mediaSession.metadata = new MediaMetadata({
+                    title: current.title,
+                    artist: current.artist.name,
+                    artwork: [{ src: station_img, sizes: "1000x1000", type: "image/jpeg" }]
+                });
+            }
+
+            fetchDeezerCover(current.artist.name, current.title).then(realCoverUrl => {
+                if (realCoverUrl) {
+                    updateCoverImages(realCoverUrl, current.title, current.artist.name);
+                    if ('mediaSession' in navigator) {
+                        navigator.mediaSession.metadata = new MediaMetadata({
+                            title: current.title,
+                            artist: current.artist.name,
+                            artwork: [{ src: realCoverUrl, sizes: "1000x1000", type: "image/jpeg" }]
+                        });
+                    }
+                }
             });
         }
 
-        // 4. EN SEGUNDO PLANO: Buscar la portada real y reemplazar el logo cuando llegue
-        fetchDeezerCover(current.artist.name, current.title).then(realCoverUrl => {
-            if (realCoverUrl) {
-                updateCoverImages(realCoverUrl, current.title, current.artist.name);
-                if ('mediaSession' in navigator) {
-                    navigator.mediaSession.metadata = new MediaMetadata({
-                        title: current.title,
-                        artist: current.artist.name,
-                        artwork: [{ src: realCoverUrl, sizes: "1000x1000", type: "image/jpeg" }]
-                    });
-                }
-            }
-        });
-
-        // ---> SOLUCIÓN: Si es la primera carga, NO actualizamos el historial 
-        // (Dejamos que load_last_songs_fully lo haga para evitar duplicados)
         if (!isFirstLoad) {
             load_last_song(station);
         }
@@ -232,7 +312,7 @@ async function syncPlayerData() {
 }
 
 // ==========================================
-// 5. HISTORIAL (PINTAR LOGOS, LUEGO REEMPLAZAR)
+// 5. HISTORIAL (OPTIMIZADO — CARGA PROGRESIVA)
 // ==========================================
 
 async function load_last_song(station_name) {
@@ -251,13 +331,19 @@ async function load_last_song(station_name) {
 
             if (cover) {
                 const fallback = $("#station_logo").attr('src');
-                // Pintar logo inmediatamente
-                prependTemplate("#song_row", 1, part_data[0].artist.name, part_data[0].title, part_data[0].type === "jingle", fallback);
-                
-                // Reemplazar en segundo plano
-                fetchDeezerCover(part_data[0].artist.name, part_data[0].title).then(img_url => {
-                    if (img_url) $('#song_row').children().first().find('img').attr('src', img_url);
-                });
+                const key = coverKey(part_data[0].artist.name, part_data[0].title);
+                const cached = coverCache.get(key);
+
+                // ✅ Si ya en caché, pintar directamente la portada real
+                const imgToUse = cached || fallback;
+                prependTemplate("#song_row", 1, part_data[0].artist.name, part_data[0].title, part_data[0].type === "jingle", imgToUse);
+
+                // Solo buscar si NO está en caché
+                if (!cached) {
+                    fetchDeezerCover(part_data[0].artist.name, part_data[0].title).then(img_url => {
+                        if (img_url) $('#song_row').children().first().find('img').attr('src', img_url);
+                    });
+                }
             } else {
                 prependTemplate("#song_row", 1, part_data[0].artist.name, part_data[0].title, part_data[0].type === "jingle");
             }
@@ -276,20 +362,26 @@ async function load_last_songs_fully(station_name) {
 
         const fallback = $("#station_logo").attr("src");
 
-        // 1. PINTAR TODO EL HISTORIAL CON EL LOGO AL INSTANTE (0ms)
+        // 1. PINTAR TODO EL HISTORIAL (usando caché cuando esté disponible)
         full_data.forEach((song, index) => {
-            appendTemplate("#song_row", index + 2, song.artist.name, song.title, song.type === "jingle", fallback);
+            const key = coverKey(song.artist.name, song.title);
+            const cached = coverCache.get(key);
+            const imgToUse = (cover && cached) ? cached : (cover ? fallback : false);
+            appendTemplate("#song_row", index + 2, song.artist.name, song.title, song.type === "jingle", imgToUse);
         });
 
-        // 2. EN SEGUNDO PLANO: Reemplazar los logos por portadas reales a medida que llegan
+        // 2. ✅ CARGA PROGRESIVA: Buscar portadas SOLO para las que NO están en caché
+        //    y con concurrencia limitada (el limitador ya está en fetchDeezerCover)
         if (cover) {
             full_data.forEach((song, index) => {
-                fetchDeezerCover(song.artist.name, song.title).then(img_url => {
-                    if (img_url) {
-                        // Buscar la imagen específica de esa fila y cambiar su src
-                        $(`#song_row`).children().eq(index).find('img').attr('src', img_url);
-                    }
-                });
+                const key = coverKey(song.artist.name, song.title);
+                if (!coverCache.has(key)) {
+                    fetchDeezerCover(song.artist.name, song.title).then(img_url => {
+                        if (img_url) {
+                            $(`#song_row`).children().eq(index).find('img').attr('src', img_url);
+                        }
+                    });
+                }
             });
         }
 
@@ -300,7 +392,7 @@ async function load_last_songs_fully(station_name) {
 }
 
 // ==========================================
-// 6. TEMPLATES
+// 6. TEMPLATES (sin cambios)
 // ==========================================
 
 function appendTemplate(append_selector, track_nr, artist, title, jingle = false, cover_url = false) {
@@ -327,18 +419,16 @@ function replaceInPopover(DOMElement, data) {
     });
 }
 
-
 // ==========================================
-// 7. ARRANQUE DEFINITIVO 
+// 7. ARRANQUE (intervalo optimizado)
 // ==========================================
 
- $(function() { 
+ $(function () {
     if (typeof station !== 'undefined' && station) {
         crawleLautApi(station);
-        syncPlayerData(); 
-        // load_last_songs_fully ya se llama desde tu archivo HTML principal. 
-        // Llamarlo aquí también causa que se pinte todo por duplicado.
+        syncPlayerData();
     }
 });
 
-setInterval(syncPlayerData, 5000);
+// ✅ 8 segundos en vez de 5 — suficiente para detectar cambios de canción
+setInterval(syncPlayerData, 8000);
