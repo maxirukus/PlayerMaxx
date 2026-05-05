@@ -28,7 +28,7 @@ var COVER_CONFIG = {
     MAX_CONCURRENT: 2,        // Peticiones simultáneas máximas
     TIMEOUT_MS: 3000,         // Timeout por API
     CACHE_TTL_HOURS: 24,      // Duración del caché
-    LAST_FM_API_KEY: '',      // ← Opcional pero recomendado: https://www.last.fm/api/account/create
+    LAST_FM_API_KEY: '3d38e0d02a5a76c1d4465dbc78757ffa',      // ← Opcional pero recomendado: https://www.last.fm/api/account/create
     USE_DEEZER: false         // ← true si Deezer reactiva su API pública
 };
 
