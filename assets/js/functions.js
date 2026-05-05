@@ -24,7 +24,7 @@ window._lastHistoryHash = "";
 
 // 🔑 CONFIGURACIÓN DE APIs
 var COVER_CONFIG = {
-    DEBUG: true,              // ← Cambiar a false en producción
+    DEBUG: false,              // ← Cambiar a false en producción
     MAX_CONCURRENT: 2,
     TIMEOUT_MS: 3000,
     CACHE_TTL_HOURS: 24,
