@@ -123,25 +123,63 @@ function _trySources(artist, title, finalCallback) {
     tryNext();
 }
 
+// ✅ VERSIÓN MEJORADA: Evita recopilatorios y hace matching estricto
 function _fetchItunes(artist, title, callback) {
-    var q = encodeURIComponent(artist + ' ' + title);
+    // Limpiar "feat.", "ft." y paréntesis como (Radio Edit) para una búsqueda más limpia
+    var cleanArtist = artist.replace(/\s*(feat|ft|featuring)\..*/i, '').trim();
+    var cleanTitle = title.replace(/\s*[\(\[].*?[\)\]]\s*/g, '').trim();
+    var q = encodeURIComponent(cleanArtist + ' ' + cleanTitle);
+    
     var ctrl = new AbortController();
     var timeout = setTimeout(function(){ ctrl.abort(); }, COVER_CONFIG.TIMEOUT_MS);
-    fetch('https://itunes.apple.com/search?term=' + q + '&entity=song&limit=10&media=music', { signal: ctrl.signal })
+    
+    fetch('https://itunes.apple.com/search?term=' + q + '&entity=song&limit=15&media=music', { signal: ctrl.signal })
         .then(function(r){ return r.json(); })
         .then(function(data) {
             clearTimeout(timeout);
             if(!data.results || !data.results.length) return callback(null);
-            var sA = artist.toLowerCase(); var sT = title.toLowerCase().replace(/\s*[\(\[].*?[\)\]]\s*/g, '').trim();
+            
+            var sA = cleanArtist.toLowerCase();
+            var sT = cleanTitle.toLowerCase();
+            
+            var exactMatchCompilation = null;
+            
             for(var i=0; i<data.results.length; i++) {
                 var tr = data.results[i];
-                if(/greatest hits|best of|lo mejor|éxitos|recopilatorio|collection|essential|platinum|gold/i.test((tr.collectionName||'').toLowerCase())) continue;
-                if((tr.artistName||'').toLowerCase().indexOf(sA)===-1 && sA.indexOf((tr.artistName||'').toLowerCase())===-1) continue;
-                if((tr.trackName||'').toLowerCase().replace(/\s*[\(\[].*?[\)\]]\s*/g, '').trim().indexOf(sT)===-1 && sT.indexOf((tr.trackName||'').toLowerCase().replace(/\s*[\(\[].*?[\)\]]\s*/g, '').trim())===-1) continue;
-                if(tr.artworkUrl100) return callback(tr.artworkUrl100.replace('100x100', '600x600'));
+                // Ampliamos la lista de palabras prohibidas para recopilatorios
+                var isCompilation = /greatest hits|best of|lo mejor|éxitos|recopilatorio|collection|essential|platinum|gold|singles|tribute|covers/i.test((tr.collectionName||'').toLowerCase());
+                
+                // Comprobar si el artista coincide (contiene o está contenido)
+                var artistMatch = (tr.artistName||'').toLowerCase().indexOf(sA) !== -1 || sA.indexOf((tr.artistName||'').toLowerCase()) !== -1;
+                
+                // Comprobar si el título coincide
+                var itunesTitleClean = (tr.trackName||'').toLowerCase().replace(/\s*[\(\[].*?[\)\]]\s*/g, '').trim();
+                var titleMatch = itunesTitleClean.indexOf(sT) !== -1 || sT.indexOf(itunesTitleClean) !== -1;
+                
+                if (artistMatch && titleMatch) {
+                    if (!isCompilation) {
+                        // ¡Match perfecto! No es recopilatorio. Lo devolvemos inmediatamente.
+                        if(tr.artworkUrl100) return callback(tr.artworkUrl100.replace('100x100', '600x600'));
+                    } else if (!exactMatchCompilation) {
+                        // Es una coincidencia, pero de un recopilatorio. La guardamos como plan B.
+                        exactMatchCompilation = tr;
+                    }
+                }
             }
-            var f = data.results[0]; callback(f.artworkUrl100 ? f.artworkUrl100.replace('100x100', '600x600') : null);
-        }).catch(function(e) { clearTimeout(timeout); if(COVER_CONFIG.DEBUG) console.warn('⚠️ iTunes:', e.message); callback(null); });
+            
+            // Si no encontramos coincidencia buena, pero hay del recopilatorio, usamos esa (mejor que nada)
+            if (exactMatchCompilation && exactMatchCompilation.artworkUrl100) {
+                return callback(exactMatchCompilation.artworkUrl100.replace('100x100', '600x600'));
+            }
+            
+            // Si no hubo ningún tipo de coincidencia real, devolver null (evita poner portadas aleatorias)
+            return callback(null);
+        })
+        .catch(function(e) { 
+            clearTimeout(timeout); 
+            if(COVER_CONFIG.DEBUG) console.warn('⚠️ iTunes:', e.message); 
+            callback(null); 
+        });
 }
 
 function _fetchLastfm(artist, title, callback) {
@@ -228,6 +266,8 @@ function getWidth() { var w=$("#nowplaying").width(), p=$("#api_lfm_display_name
 // ==========================================
 // SINCRONIZACIÓN & HISTORIAL
 // ==========================================
+
+// ✅ VERSIÓN MEJORADA: Previene buscar portadas de artistas "Desconocidos"
 function syncPlayerData() {
     if (window.syncInProgress) return;
     if (!window.station) { console.warn("⚠️ window.station no definida"); return; }
@@ -263,13 +303,15 @@ function syncPlayerData() {
             if (cached) {
                 updateCoverImages(cached, safeTitle, safeArtist);
                 _updateMediaSession(safeTitle, safeArtist, cached);
-            } else if (window._isFirstLoad) {
+            } else {
                 updateCoverImages(logo, safeTitle, safeArtist);
                 _updateMediaSession(safeTitle, safeArtist, logo);
-                window._isFirstLoad = false;
             }
 
-            if (!cached) {
+            // 🚫 FILTRO ANTI-DESCONOCIDOS: Solo buscar portada si tenemos datos reales
+            var isUnknown = (safeArtist === 'Desconocido' || safeTitle === 'Sin título' || safeArtist === '' || safeTitle === '');
+            
+            if (!cached && !isUnknown) {
                 setTimeout(function() {
                     fetchCoverArt(safeArtist, safeTitle, function(url) {
                         if (url && url !== logo) {
@@ -278,6 +320,8 @@ function syncPlayerData() {
                         }
                     });
                 }, 100);
+            } else if (isUnknown && COVER_CONFIG.DEBUG) {
+                console.log("🚫 Canción sin identificar, se mantiene el logo de la emisora.");
             }
 
             if (typeof load_last_song === 'function') load_last_song(window.station);
@@ -288,6 +332,7 @@ function syncPlayerData() {
 
 function _updateMediaSession(t, a, u) { if('mediaSession' in navigator && t && a) { try { navigator.mediaSession.metadata=new MediaMetadata({title:t, artist:a, artwork:[{src:u, sizes:"600x600", type:"image/jpeg"}]}); } catch(e){} } }
 
+// ✅ VERSIÓN MEJORADA: Previene buscar portadas de artistas "Desconocidos"
 function load_last_song(sn) {
     if(!sn) return;
     fetch('https://api.laut.fm/station/'+sn+'/last_songs')
@@ -309,14 +354,19 @@ function load_last_song(sn) {
             prependTemplate("#song_row", 1, art, tit, s.type==="jingle", img);
             var $new = $("#song_row > div:first-child");
 
-            if(window.cover && !c && art && tit) {
+            // 🚫 FILTRO ANTI-DESCONOCIDOS para historial también
+            var isUnknown = (!art || !tit || art === 'Desconocido' || tit === 'Sin título');
+
+            if(window.cover && !c && !isUnknown && art && tit) {
                 setTimeout(function(){
                     fetchCoverArt(art, tit, function(url){ if(url && $new.length) $new.find('img').attr('src', url); });
                 }, 100);
             }
-        }).catch(function(e){ console.debug("History error:", e); });
+        })
+        .catch(function(e){ console.debug("History error:", e); });
 }
 
+// ✅ VERSIÓN MEJORADA: Previene buscar portadas de artistas "Desconocidos"
 function load_last_songs_fully(sn) {
     if(!sn) return;
     fetch('https://api.laut.fm/station/'+sn+'/last_songs')
@@ -333,7 +383,10 @@ function load_last_songs_fully(sn) {
                 appendTemplate("#song_row", i+2, art, tit, s.type==="jingle", img);
                 var $new = $("#song_row > div:last-child");
 
-                if(window.cover && !c && art && tit) {
+                // 🚫 FILTRO ANTI-DESCONOCIDOS
+                var isUnknown = (!art || !tit || art === 'Desconocido' || tit === 'Sin título');
+
+                if(window.cover && !c && !isUnknown && art && tit) {
                     (function(idx, a, t, $elem) {
                         setTimeout(function() {
                             fetchCoverArt(a, t, function(url) {
@@ -343,7 +396,8 @@ function load_last_songs_fully(sn) {
                     })(i, art, tit, $new);
                 }
             });
-        }).catch(function(e){ console.debug("Full history error:", e); });
+        })
+        .catch(function(e){ console.debug("Full history error:", e); });
 }
 
 // ==========================================
@@ -356,7 +410,7 @@ function replaceInPopover(DOM, data) { if(!DOM||!DOM.length) return; DOM.find('[
 // ==========================================
 // INICIALIZACIÓN & POLLING INTELIGENTE
 // ==========================================
-$(function() {
+ $(function() {
     console.log("🚀 Player inicializado. Station:", window.station);
     if (!window.station) { console.warn("⚠️ Define window.station o usa ?station=tu_radio"); return; }
     
@@ -380,6 +434,6 @@ $(function() {
 });
 
 // ⏹️ Limpieza al cerrar página (evita fugas de memoria)
-$(window).on('beforeunload', function() {
+ $(window).on('beforeunload', function() {
     if (window._pollId) clearInterval(window._pollId);
 });
