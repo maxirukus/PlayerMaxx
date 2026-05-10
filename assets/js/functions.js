@@ -10,7 +10,6 @@ var $_GET = function(param) {
     return param ? (vars[param] || null) : vars;
 };
 
-// Inicialización segura
 window.station = window.station || $_GET('station') || '';
 window.color = window.color || '333';
 window.cover = (typeof window.cover !== 'undefined') ? window.cover : true;
@@ -26,16 +25,16 @@ window._isFirstLoad = true;
 
 // 🔑 CONFIGURACIÓN PRINCIPAL
 var COVER_CONFIG = {
-    DEBUG: true,              // ← false en producción, true para ver logs
-    MAX_CONCURRENT: 2,
-    TIMEOUT_MS: 3000,
-    CACHE_TTL_HOURS: 24,
+    DEBUG: true,              // ← false en producción, true para ver logs en consola
+    MAX_CONCURRENT: 2,        // Peticiones simultáneas máximas
+    TIMEOUT_MS: 3000,         // Timeout por API
+    CACHE_TTL_HOURS: 24,      // Duración del caché
     LAST_FM_API_KEY: '',      // ← Recomendado: https://www.last.fm/api/account/create
-    USE_DEEZER: false
+    USE_DEEZER: false         // ← true si Deezer reactiva su API pública
 };
 
 // ==========================================
-// CACHÉ & COLA
+// CACHÉ & COLA DE PETICIONES
 // ==========================================
 var CoverCache = (function() {
     var PREFIX = 'lfm_cover_';
@@ -81,7 +80,7 @@ function parseLautArtist(data) {
 }
 
 // ==========================================
-// MOTOR DE PORTADAS
+// MOTOR DE PORTADAS (MULTI-FUENTE)
 // ==========================================
 function fetchCoverArt(artist, title, callback) {
     if(!artist || !title) return callback(null);
@@ -227,7 +226,7 @@ function audiobtn(ap, st) {
 function getWidth() { var w=$("#nowplaying").width(), p=$("#api_lfm_display_name").width()+$("#nowplaying span").width(); $("#api_lfm_current_song1").width(w-p); }
 
 // ==========================================
-// SINCRONIZACIÓN & HISTORIAL (CORREGIDOS)
+// SINCRONIZACIÓN & HISTORIAL
 // ==========================================
 function syncPlayerData() {
     if (window.syncInProgress) return;
@@ -239,7 +238,6 @@ function syncPlayerData() {
     fetch('https://api.laut.fm/station/' + window.station + '/current_song', { cache: 'no-store' })
         .then(function(r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
         .then(function(cur) {
-            // Parseo seguro de Laut.fm
             var artistName = parseLautArtist(cur.artist);
             var titleName = cur.title || '';
             var newStr = titleName + ' - ' + artistName;
@@ -255,12 +253,10 @@ function syncPlayerData() {
             window.currentTrackStr = newStr;
             window.song_str = newStr;
 
-            // Actualizar UI inmediatamente
             var safeArtist = artistName || 'Desconocido';
             var safeTitle = titleName || 'Sin título';
             $("#api_lfm_current_song1").html("<strong>" + safeArtist + "</strong><br>" + safeTitle);
 
-            // Portada
             var logo = $("#station_logo").attr('src') || "";
             var cached = CoverCache.get(safeArtist, safeTitle);
 
@@ -273,7 +269,6 @@ function syncPlayerData() {
                 window._isFirstLoad = false;
             }
 
-            // Buscar portada en background
             if (!cached) {
                 setTimeout(function() {
                     fetchCoverArt(safeArtist, safeTitle, function(url) {
@@ -359,16 +354,32 @@ function prependTemplate(sel, nr, art, tit, jin, url) { if(!$(sel).length||!$(ur
 function replaceInPopover(DOM, data) { if(!DOM||!DOM.length) return; DOM.find('[title*="{{artist}}"]').attr("title",data.artist||''); DOM.find('[data-content*="{{title}}"]').each(function(){ var c=data.title||''; if(typeof window.badges!=='undefined'&&window.badges) c+='<br /><span class="badge badge-pill '+ (data.jingle?'badge-info">Jingle':'badge-danger">Musik') +'</span>'; $(this).attr("data-content",c); }); }
 
 // ==========================================
-// INICIALIZACIÓN
+// INICIALIZACIÓN & POLLING INTELIGENTE
 // ==========================================
 $(function() {
     console.log("🚀 Player inicializado. Station:", window.station);
-    if (!window.station) { console.warn("⚠️ Define window.station o usa ?station=tu_radio"); }
-    else {
-        if (typeof audiobtn === 'function') audiobtn(false, window.station);
-        crawleLautApi(window.station);
-        syncPlayerData();
-        setInterval(function() { if (!document.hidden) syncPlayerData(); }, 8000);
-    }
+    if (!window.station) { console.warn("⚠️ Define window.station o usa ?station=tu_radio"); return; }
+    
+    if (typeof audiobtn === 'function') audiobtn(false, window.station);
+    crawleLautApi(window.station);
+    syncPlayerData(); // Carga inicial
+
+    // 1. Polling cada 8s (el navegador gestiona automáticamente la frecuencia en background)
+    window._pollId = setInterval(syncPlayerData, 8000);
+
+    // 2. Al volver a la pestaña: actualizar inmediatamente y cargar historial completo
+    document.addEventListener('visibilitychange', function() {
+        if (!document.hidden && window.station) {
+            console.log("👁️ Pestaña activa → sincronización inmediata");
+            syncPlayerData();
+            load_last_songs_fully(window.station); // Recupera canciones perdidas
+        }
+    });
+
     $(window).on('resize', function(){ if(typeof getWidth==='function') getWidth(); });
+});
+
+// ⏹️ Limpieza al cerrar página (evita fugas de memoria)
+$(window).on('beforeunload', function() {
+    if (window._pollId) clearInterval(window._pollId);
 });
