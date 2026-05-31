@@ -226,13 +226,42 @@ function getLiveStatus(j) {
     } 
 }
 function setDisplayName(d) { if(d && d.display_name) $("#api_lfm_display_name").html(d.display_name); }
+
+// 🌐 ACTUALIZACIÓN DE INFORMACIÓN DE ESTACIÓN Y REDES SOCIALES DINÁMICAS
 function setStationInformation(d) { 
-    if(!d||!d.images) return; 
-    var logo = d.images.station_640x640||d.images.station_120x120;
-    if (logo.indexOf('http://') === 0) logo = logo.replace('http://', 'https://');
-    $("#station_logo, .station_logo").attr('src', logo); 
+    if(!d) return; 
+
+    // Guardar Logo e información básica
+    if(d.images) {
+        var logo = d.images.station_640x640||d.images.station_120x120;
+        if (logo.indexOf('http://') === 0) logo = logo.replace('http://', 'https://');
+        $("#station_logo, .station_logo").attr('src', logo); 
+    }
     $("#station_displayname").html(d.display_name||''); 
+
+    // Lógica Anti-Fantasmas para Redes Sociales
+    // Mapea las redes de Laut.fm con los IDs o clases comunes en los selectores de tus botones HTML
+    var socialPlatforms = ['facebook', 'twitter', 'instagram', 'youtube', 'website'];
+    
+    socialPlatforms.forEach(function(platform) {
+        var $btn = $("#" + platform + ", ." + platform + ", [id*='" + platform + "'], [class*='" + platform + "']").closest('a, button, li');
+        
+        if (d.third_parties && d.third_parties[platform] && d.third_parties[platform].url) {
+            var url = d.third_parties[platform].url;
+            // Si el elemento es un enlace directo o tiene un tag 'a' dentro, actualizamos el href
+            if ($btn.is('a')) {
+                $btn.attr('href', url).attr('target', '_blank').show();
+            } else {
+                $btn.find('a').attr('href', url).attr('target', '_blank');
+                $btn.show(); // Volvemos a mostrar la red si existe
+            }
+        } else {
+            // Si la radio no tiene configurada esta red social, se oculta el botón por completo
+            $btn.hide();
+        }
+    });
 }
+
 function changeFavicon(d) { 
     if(!d||!d.images||!d.images.station) return; 
     var h=document.head||document.getElementsByTagName('head')[0]; var l=document.createElement('link'); var o=document.getElementById('dynamic-favicon'); 
@@ -248,7 +277,7 @@ function crawleLautApi(sn) {
     if(!sn) return; 
     $.getJSON("https://api.laut.fm/station/"+sn, function(d){ 
         setDisplayName(d); changeFavicon(d); createWebApp(d); document.title=(d.display_name||'Radio').toUpperCase()+" - PLAYER"; 
-        if(typeof window.station_info!=='undefined'&&window.station_info) setStationInformation(d); 
+        setStationInformation(d); 
     }).fail(function(){ console.warn('⚠️ Laut.fm API no responde'); }); 
 }
 function audiobtn(ap, st) { 
