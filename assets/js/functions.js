@@ -239,25 +239,29 @@ function setStationInformation(d) {
     }
     $("#station_displayname").html(d.display_name||''); 
 
-    // Lógica Anti-Fantasmas para Redes Sociales
-    // Mapea las redes de Laut.fm con los IDs o clases comunes en los selectores de tus botones HTML
+    // Lista de plataformas soportadas nativamente por Laut.fm
     var socialPlatforms = ['facebook', 'twitter', 'instagram', 'youtube', 'website'];
     
     socialPlatforms.forEach(function(platform) {
-        var $btn = $("#" + platform + ", ." + platform + ", [id*='" + platform + "'], [class*='" + platform + "']").closest('a, button, li');
+        // Selector quirúrgico: busca IDs, clases directas o iconos de FontAwesome
+        var $el = $("#" + platform + ", ." + platform + ", .fa-" + platform + ", [class*='" + platform + "']");
         
+        // Localizamos el enlace <a> que maneja la acción
+        var $link = $el.is('a') ? $el : $el.closest('a').length ? $el.closest('a') : $el.find('a');
+
         if (d.third_parties && d.third_parties[platform] && d.third_parties[platform].url) {
             var url = d.third_parties[platform].url;
-            // Si el elemento es un enlace directo o tiene un tag 'a' dentro, actualizamos el href
-            if ($btn.is('a')) {
-                $btn.attr('href', url).attr('target', '_blank').show();
-            } else {
-                $btn.find('a').attr('href', url).attr('target', '_blank');
-                $btn.show(); // Volvemos a mostrar la red si existe
+            
+            if ($link.length) {
+                $link.attr('href', url).attr('target', '_blank').show();
+                $link.parent('li').show(); // Si está estructurado en listas, muestra el elemento completo
             }
         } else {
-            // Si la radio no tiene configurada esta red social, se oculta el botón por completo
-            $btn.hide();
+            // Si la estación de radio activa no cuenta con esta red, se oculta quirúrgicamente de la pantalla
+            if ($link.length) {
+                $link.hide();
+                $link.parent('li').hide();
+            }
         }
     });
 }
