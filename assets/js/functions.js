@@ -194,7 +194,7 @@ function getLiveStatus(j) {
 }
 function setDisplayName(d) { if(d && d.display_name) $("#api_lfm_display_name").html(d.display_name); }
 
-// 🌐 CONTROL DE REDES SOCIALES E INFORMACIÓN DE ESTACIÓN
+// 🌐 CONTROL DE REDES SOCIALES E INFORMACIÓN DE ESTACIÓN (CORRECCIÓN MULTI-ESTACIÓN)
 function setStationInformation(d) { 
     if(!d) return; 
 
@@ -208,7 +208,7 @@ function setStationInformation(d) {
 
     var currentStation = (window.station || '').toLowerCase();
 
-    // 🎯 INYECCIÓN INCONDICIONAL PARA MEGADISCO (Destruye el enlace web automático y fuerza Facebook)
+    // 🎯 REGLA ESTRICTA PARA MEGADISCO (Destruye el enlace web automático y fuerza Facebook)
     if (currentStation === 'megadiscoradio' || currentStation === 'megaradio') {
         $("#fb-link").attr('href', 'https://www.facebook.com/megadiscoradio').css('display', 'inline-block').show();
         $("#web-link").hide(); 
@@ -217,7 +217,7 @@ function setStationInformation(d) {
         $("#yt-link").hide();
     } 
     else {
-        // Fallback dinámico automático para tus otras radios (Only Hits, Only Romantic, etc.)
+        // Fallback dinámico automático con rastreo profundo para tus otras radios (Only Hits, Only Romantic, etc.)
         var socialPlatforms = [
             { id: 'facebook', selector: '#fb-link' },
             { id: 'twitter', selector: '#tw-link' },
@@ -231,16 +231,27 @@ function setStationInformation(d) {
             var $link = $(platform.selector);
             var url = null;
 
-            if (d.third_parties && d.third_parties[key] && d.third_parties[key].url) {
-                url = d.third_parties[key].url;
-            } else if (d[key] && typeof d[key] === 'string' && d[key].indexOf('http') === 0) {
-                url = d[key];
-            } else if (d.third_parties && d.third_parties[key] && typeof d.third_parties[key] === 'string') {
-                url = d.third_parties[key];
+            // 1. Buscador en el objeto third_parties (Estructura interna de Laut)
+            if (d.third_parties && d.third_parties[key]) {
+                if (d.third_parties[key].url) {
+                    url = d.third_parties[key].url;
+                } else if (typeof d.third_parties[key] === 'string' && d.third_parties[key].indexOf('http') === 0) {
+                    url = d.third_parties[key];
+                }
             }
 
-            // Filtro general por si las otras radios tampoco tienen web real
-            if (key === 'website' && url && url.indexOf('laut.fm/') !== -1) {
+            // 2. Buscador alternativo directo en la raíz de los datos de la API
+            if (!url && d[key] && typeof d[key] === 'string' && d[key].indexOf('http') === 0) {
+                url = d[key];
+            }
+
+            // 3. Caso especial para Facebook Page en la raíz
+            if (!url && key === 'facebook' && d.facebook_page && d.facebook_page.indexOf('http') === 0) {
+                url = d.facebook_page;
+            }
+
+            // Filtro general: Si el website detectado es la autoreferencia por defecto de laut, se anula
+            if (key === 'website' && url && (url.indexOf('laut.fm/') !== -1 || url.indexOf('laut.de/') !== -1)) {
                 url = null; 
             }
 
