@@ -23,14 +23,14 @@ window.syncInProgress = false;
 window._lastHistoryHash = "";
 window._isFirstLoad = true;
 
-// 🔑 CONFIGURACIÓN OPTIMIZADA (Estable y sin errores de CORS)
+// 🔑 CONFIGURACIÓN DE PORTADAS (Segura y sin errores de CORS)
 var COVER_CONFIG = {
     DEBUG: false,              
     MAX_CONCURRENT: 2,        
-    TIMEOUT_MS: 5000,          // 5s para evitar cortes de red
+    TIMEOUT_MS: 5000,          // 5 segundos para evitar microcortes de red
     CACHE_TTL_HOURS: 24,       
     LAST_FM_API_KEY: '',      
-    USE_DEEZER: false          // Desactivado para priorizar iTunes que es 100% estable sin CORS
+    USE_DEEZER: false          // Desactivado para priorizar iTunes que es 100% nativo sin bloqueos de navegador
 };
 
 // ==========================================
@@ -91,12 +91,12 @@ function isTrashMetadata(artist, title) {
     if (!a || !t || a === 'desconocido' || t === 'sin titulo') return true;
     if (t.indexOf('jingle') !== -1 || a.indexOf('jingle') !== -1) return true;
     if (t.indexOf('promo') !== -1 || a.indexOf('promo') !== -1) return true;
-    if (t.match(/^[0-9_\-\[\]\s]+$/)) return true; 
+    if (t.match(/^[0-9_\-\[\]\s]+$/)) return true; // Filtra IDs numéricos de AzuraCast
     return false;
 }
 
 // ==========================================
-// MOTOR MULTI-FUENTE (ITUNES SEGURO)
+// MOTOR DE PORTADAS (ITUNES COMPATIBLE)
 // ==========================================
 function fetchCoverArt(artist, title, callback) {
     if(isTrashMetadata(artist, title)) return callback(null);
@@ -214,11 +214,11 @@ function getLiveStatus(j) {
 }
 function setDisplayName(d) { if(d && d.display_name) $("#api_lfm_display_name").html(d.display_name); }
 
-// 🌐 COMPORTAMIENTO INTELIGENTE DE REDES SOCIALES
+// 🌐 MACO CONECTADO DIRECTAMENTE A TU PLANTILLA HTML (FLEXIBLE & AUTO-INYECTABLE)
 function setStationInformation(d) { 
     if(!d) return; 
 
-    // Guardar Logo e información básica
+    // Actualizar Logo e información de la estación
     if(d.images) {
         var logo = d.images.station_640x640||d.images.station_120x120;
         if (logo.indexOf('http://') === 0) logo = logo.replace('http://', 'https://');
@@ -226,29 +226,39 @@ function setStationInformation(d) {
     }
     $("#station_displayname").html(d.display_name||''); 
 
-    // Lista de plataformas que entrega Laut.fm de forma nativa
-    var socialPlatforms = ['facebook', 'twitter', 'instagram', 'youtube', 'website'];
+    // Mapeo exacto de las plataformas de Laut.fm con las IDs de tu HTML actual
+    var socialPlatforms = [
+        { id: 'facebook', selector: '#fb-link', icon: 'fab fa-facebook-f', class: 'link-fb' },
+        { id: 'twitter', selector: '#tw-link', icon: 'fa-brands fa-x-twitter fa-xl', class: 'link-tw' },
+        { id: 'instagram', selector: '#ig-link', icon: 'fab fa-instagram', class: 'link-ig' },
+        { id: 'youtube', selector: '#yt-link', icon: 'fab fa-youtube', class: 'link-yt' },
+        { id: 'website', selector: '#web-link', icon: 'fas fa-globe', class: 'link-web' }
+    ];
     
-    socialPlatforms.forEach(function(platform) {
-        // Enfoque seguro: Busca el enlace o elemento por id, clase, icono o atributos que tengan el nombre de la red
-        var $el = $("#" + platform + ", ." + platform + ", .fa-" + platform + ", [class*='" + platform + "'], [id*='" + platform + "']");
-        
-        // Localizamos de forma exacta la etiqueta de enlace <a> para no romper los bloques contenedores
-        var $link = $el.is('a') ? $el : $el.closest('a').length ? $el.closest('a') : $el.find('a');
+    // Contenedor principal de redes en tu HTML
+    var $container = $(".station_details_links");
 
-        if (d.third_parties && d.third_parties[platform] && d.third_parties[platform].url) {
-            var url = d.third_parties[platform].url;
+    socialPlatforms.forEach(function(platform) {
+        var key = platform.id;
+        var $link = $(platform.selector);
+
+        if (d.third_parties && d.third_parties[key] && d.third_parties[key].url) {
+            var url = d.third_parties[key].url;
             
             if ($link.length) {
-                // Si la red existe en Laut.fm, le inyectamos la URL y forzamos su visibilidad
-                $link.attr('href', url).attr('target', '_blank').show();
-                $link.parent('li, div').show(); // Muestra también el contenedor de la lista si lo hubiera
+                // Si el botón ya existe en tu HTML (como Facebook), le asignamos la URL y se muestra
+                $link.attr('href', url).css('display', 'inline-block'); 
+            } else {
+                // Si la emisora tiene una red (ej. youtube o web) que no agregaste al HTML original, se fabrica sola al vuelo
+                if ($container.length) {
+                    var newButtonHtml = '<a class="social-link ' + platform.class + '" id="' + platform.selector.replace('#','') + '" href="' + url + '" target="_blank" rel="external nofollow noopener noreferrer"><i class="' + platform.icon + '"></i></a>';
+                    $container.append(newButtonHtml);
+                }
             }
         } else {
-            // Si la emisora no tiene esta red configurada, la removemos visualmente de forma limpia
+            // Si la emisora (como Megadisco) no tiene esa red, se oculta limpiamente sin dejar huecos
             if ($link.length) {
-                $link.hide();
-                $link.parent('li, div').hide();
+                $link.hide(); 
             }
         }
     });
@@ -269,7 +279,7 @@ function crawleLautApi(sn) {
     if(!sn) return; 
     $.getJSON("https://api.laut.fm/station/"+sn, function(d){ 
         setDisplayName(d); changeFavicon(d); createWebApp(d); document.title=(d.display_name||'Radio').toUpperCase()+" - PLAYER"; 
-        setStationInformation(d); // Invocación global obligatoria para renderizar botones al cargar
+        setStationInformation(d); 
     }).fail(function(){ console.warn('⚠️ Laut.fm API no responde'); }); 
 }
 function audiobtn(ap, st) { 
@@ -290,6 +300,7 @@ function syncPlayerData() {
     
     window.syncInProgress = true;
 
+    // Conectado con la función getSong(station) de tu ciclo HTML
     fetch('https://api.laut.fm/station/' + window.station + '/current_song', { cache: 'no-cache' })
         .then(function(r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
         .then(function(cur) {
@@ -343,6 +354,9 @@ function syncPlayerData() {
         .catch(function(e) { console.error("❌ Error sync:", e.message || e); })
         .finally(function() { window.syncInProgress = false; });
 }
+
+// Alias para mantener compatibilidad con el script inline de tu index HTML
+window.getSong = function(sn) { syncPlayerData(); };
 
 function _updateMediaSession(t, a, u) { if('mediaSession' in navigator && t && a) { try { navigator.mediaSession.metadata=new MediaMetadata({title:t, artist:a, artwork:[{src:u, sizes:"600x600", type:"image/jpeg"}]}); } catch(e){} } }
 
@@ -410,17 +424,17 @@ function appendTemplate(sel, nr, art, tit, jin, url) { if(!$(sel).length||!$(url
 function prependTemplate(sel, nr, art, tit, jin, url) { if(!$(sel).length||!$(url?"#song_detailed_cover":"#song_detailed").length) return; var t=$(url?"#song_detailed_cover":"#song_detailed").html(); var el=$(sel).prepend(t.replace("{{track_nr}}",nr).replace("{{artist}}",art||'').replace("{{title}}",tit||'')); if(url) el.find('[src*="{{cover}}"]').attr("src",url); replaceInPopover(el,{artist:art,title:tit,jingle:jin}); }
 function replaceInPopover(DOM, data) { if(!DOM||!DOM.length) return; DOM.find('[title*="{{artist}}"]').attr("title",data.artist||''); DOM.find('[data-content*="{{title}}"]').each(function(){ var c=data.title||''; if(typeof window.badges!=='undefined'&&window.badges) c+='<br /><span class="badge badge-pill '+ (data.jingle?'badge-info">Jingle':'badge-danger">Musik') +'</span>'; $(this).attr("data-content",c); }); }
 
+// Mantener vacías las funciones opcionales del ciclo para evitar errores en consola de funciones indefinidas
+window.crawlePlaylist = function(sn) {};
+
 // ==========================================
-// INICIALIZACIÓN
+// INICIALIZACIÓN (Asegura arranque inmediato)
 // ==========================================
 $(function() {
     if (!window.station) return;
-    if (typeof audiobtn === 'function') audiobtn(false, window.station);
-    crawleLautApi(window.station);
-    syncPlayerData(); 
-
-    window._pollId = setInterval(syncPlayerData, 8000);
-
+    getWidth();
+    
+    // Controlar visibilidad cuando el usuario cambia de pestaña del navegador
     document.addEventListener('visibilitychange', function() {
         if (!document.hidden && window.station) {
             syncPlayerData();
@@ -429,8 +443,4 @@ $(function() {
     });
 
     $(window).on('resize', function(){ if(typeof getWidth==='function') getWidth(); });
-});
-
-$(window).on('beforeunload', function() {
-    if (window._pollId) clearInterval(window._pollId);
 });
