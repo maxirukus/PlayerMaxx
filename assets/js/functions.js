@@ -91,7 +91,7 @@ function isTrashMetadata(artist, title) {
     if (!a || !t || a === 'desconocido' || t === 'sin titulo') return true;
     if (t.indexOf('jingle') !== -1 || a.indexOf('jingle') !== -1) return true;
     if (t.indexOf('promo') !== -1 || a.indexOf('promo') !== -1) return true;
-    if (t.match(/^[0-9_\-\[\]\s]+$/)) return true; // Filtra IDs numéricos de AzuraCast
+    if (t.match(/^[0-9_\-\[\]\s]+$/)) return true;
     return false;
 }
 
@@ -194,11 +194,11 @@ function getLiveStatus(j) {
 }
 function setDisplayName(d) { if(d && d.display_name) $("#api_lfm_display_name").html(d.display_name); }
 
-// 🌐 CONTROL DE REDES SOCIALES E INFORMACIÓN DE ESTACIÓN (ESTRICTO MANUAL TOTAL)
+// 🌐 CONTROL DE REDES SOCIALES E INFORMACIÓN DE ESTACIÓN (SOPORTE DE GUIONES DEFINITIVO)
 function setStationInformation(d) { 
     if(!d) return; 
 
-    // Actualizar Logo automáticamente
+    // Actualizar Logo
     if(d.images) {
         var logo = d.images.station_640x640 || d.images.station_120x120;
         if (logo.indexOf('http://') === 0) logo = logo.replace('http://', 'https://');
@@ -206,24 +206,25 @@ function setStationInformation(d) {
     }
     $("#station_displayname").html(d.display_name || ''); 
 
-    // Ocultamos todos los botones para resetear el reproductor al cambiar de emisora
+    // Ocultamos todos los enlaces de la plantilla por defecto
     $("#fb-link, #tw-link, #ig-link, #yt-link, #web-link").hide();
 
-    var currentStation = (window.station || '').toLowerCase().trim();
+    // ⚡ SOLUCIÓN MAESTRA: Eliminamos los guiones medios para que coincida siempre
+    var currentStation = (window.station || '').toLowerCase().replace(/-/g, '').trim();
 
     // 🎯 1. ENLACES PARA MEGADISCO
-    if (currentStation === 'megadiscoradio' || currentStation === 'megaradio') {
+    if (currentStation.indexOf('megadisco') !== -1 || currentStation.indexOf('megaradio') !== -1) {
         $("#fb-link").attr('href', 'https://www.facebook.com/megadiscoradio').css('display', 'inline-block').show();
     } 
     // 🎯 2. ENLACES PARA ONLY HITS
-    else if (currentStation === 'onlyhitsradio' || currentStation === 'onlyhits') {
+    else if (currentStation.indexOf('onlyhits') !== -1) {
         $("#fb-link").attr('href', 'https://www.facebook.com/onlyhitsradio').css('display', 'inline-block').show();
     } 
     // 🎯 3. ENLACES PARA ONLY ROMANTIC
-    else if (currentStation === 'onlyromanticradio' || currentStation === 'onlyromantic') {
+    else if (currentStation.indexOf('onlyromantic') !== -1) {
         $("#fb-link").attr('href', 'https://www.facebook.com/onlyromanticradio').css('display', 'inline-block').show();
     } 
-    // 🎯 4. COMODÍN (Fallback por si se carga cualquier otra radio ajena de Laut.fm)
+    // 🎯 4. COMODÍN
     else {
         if (d.third_parties && d.third_parties.facebook) {
             var fbUrl = d.third_parties.facebook.url || d.third_parties.facebook;
@@ -263,7 +264,7 @@ function audiobtn(ap, st) {
     if(!st) return; var a=$('audio')[0]; if(!a) return; 
     a.src='https://stream.laut.fm/'+st; a.title=window.sender+' - LIVE'; 
     if(ap){ a.play().catch(function(){}); $('.play-pause').removeClass('fa-play').addClass('fa-stop'); $('.icon.audio').removeClass('hidden'); } 
-    $('.playbtn').off('click').on('click',function(){ if(a.paused){ a.play().catch(function(){}); $('.play-pause').removeClass('fa-play').addClass('fa-stop'); $('.icon.audio').removeClass('hidden'); } else { a.pause(); $('.play-pause').removeClass('fa-stop').addClass('fa-play'); $('.icon.audio').addClass('hidden'); } }); 
+    $('.playbtn').off('click').on('click',function(){ if(a.paused){ a.play().catch(function(){}); $('.play-pause').removeClass('fa-play').addClass('fa-stop'); $('.icon.audio').removeClass('hidden'); } else { a.pause(); $('.play-pause').removeClass('fa-stop').addClass('fa-play'); $('.icon.audio').hidden(); } }); 
     $('.mutebtn').off('click').on('click',function(){ if(!a.muted){ a.muted=true; $('.mute-unmute').removeClass('fa-volume-up').addClass('fa-volume-mute').addClass('muted'); } else { a.muted=false; $('.mute-unmute').removeClass('fa-volume-mute').removeClass('muted').addClass('fa-volume-up'); } }); 
 }
 function getWidth() { var w=$("#nowplaying").width(), p=$("#api_lfm_display_name").width()+$("#nowplaying span").width(); $("#api_lfm_current_song1").width(w-p); }
