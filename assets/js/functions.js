@@ -194,11 +194,11 @@ function getLiveStatus(j) {
 }
 function setDisplayName(d) { if(d && d.display_name) $("#api_lfm_display_name").html(d.display_name); }
 
-// 🌐 CONTROL DE REDES SOCIALES E INFORMACIÓN DE ESTACIÓN (CORRECCIÓN MULTI-ESTACIÓN)
+// 🌐 CONTROL DE REDES SOCIALES E INFORMACIÓN DE ESTACIÓN (ESTRICTO MANUAL TOTAL)
 function setStationInformation(d) { 
     if(!d) return; 
 
-    // Actualizar Logo
+    // Actualizar Logo automáticamente
     if(d.images) {
         var logo = d.images.station_640x640 || d.images.station_120x120;
         if (logo.indexOf('http://') === 0) logo = logo.replace('http://', 'https://');
@@ -206,61 +206,33 @@ function setStationInformation(d) {
     }
     $("#station_displayname").html(d.display_name || ''); 
 
-    var currentStation = (window.station || '').toLowerCase();
+    // Ocultamos todos los botones para resetear el reproductor al cambiar de emisora
+    $("#fb-link, #tw-link, #ig-link, #yt-link, #web-link").hide();
 
-    // 🎯 REGLA ESTRICTA PARA MEGADISCO (Destruye el enlace web automático y fuerza Facebook)
+    var currentStation = (window.station || '').toLowerCase().trim();
+
+    // 🎯 1. ENLACES PARA MEGADISCO
     if (currentStation === 'megadiscoradio' || currentStation === 'megaradio') {
         $("#fb-link").attr('href', 'https://www.facebook.com/megadiscoradio').css('display', 'inline-block').show();
-        $("#web-link").hide(); 
-        $("#tw-link").hide();
-        $("#ig-link").hide();
-        $("#yt-link").hide();
     } 
+    // 🎯 2. ENLACES PARA ONLY HITS
+    else if (currentStation === 'onlyhitsradio' || currentStation === 'onlyhits') {
+        $("#fb-link").attr('href', 'https://www.facebook.com/onlyhitsradio').css('display', 'inline-block').show();
+    } 
+    // 🎯 3. ENLACES PARA ONLY ROMANTIC
+    else if (currentStation === 'onlyromanticradio' || currentStation === 'onlyromantic') {
+        $("#fb-link").attr('href', 'https://www.facebook.com/onlyromanticradio').css('display', 'inline-block').show();
+    } 
+    // 🎯 4. COMODÍN (Fallback por si se carga cualquier otra radio ajena de Laut.fm)
     else {
-        // Fallback dinámico automático con rastreo profundo para tus otras radios (Only Hits, Only Romantic, etc.)
-        var socialPlatforms = [
-            { id: 'facebook', selector: '#fb-link' },
-            { id: 'twitter', selector: '#tw-link' },
-            { id: 'instagram', selector: '#ig-link' },
-            { id: 'youtube', selector: '#yt-link' },
-            { id: 'website', selector: '#web-link' }
-        ];
-
-        socialPlatforms.forEach(function(platform) {
-            var key = platform.id;
-            var $link = $(platform.selector);
-            var url = null;
-
-            // 1. Buscador en el objeto third_parties (Estructura interna de Laut)
-            if (d.third_parties && d.third_parties[key]) {
-                if (d.third_parties[key].url) {
-                    url = d.third_parties[key].url;
-                } else if (typeof d.third_parties[key] === 'string' && d.third_parties[key].indexOf('http') === 0) {
-                    url = d.third_parties[key];
-                }
-            }
-
-            // 2. Buscador alternativo directo en la raíz de los datos de la API
-            if (!url && d[key] && typeof d[key] === 'string' && d[key].indexOf('http') === 0) {
-                url = d[key];
-            }
-
-            // 3. Caso especial para Facebook Page en la raíz
-            if (!url && key === 'facebook' && d.facebook_page && d.facebook_page.indexOf('http') === 0) {
-                url = d.facebook_page;
-            }
-
-            // Filtro general: Si el website detectado es la autoreferencia por defecto de laut, se anula
-            if (key === 'website' && url && (url.indexOf('laut.fm/') !== -1 || url.indexOf('laut.de/') !== -1)) {
-                url = null; 
-            }
-
-            if (url) {
-                if ($link.length) $link.attr('href', url).css('display', 'inline-block').show();
-            } else {
-                if ($link.length) $link.hide();
-            }
-        });
+        if (d.third_parties && d.third_parties.facebook) {
+            var fbUrl = d.third_parties.facebook.url || d.third_parties.facebook;
+            if (typeof fbUrl === 'string') $("#fb-link").attr('href', fbUrl).css('display', 'inline-block').show();
+        }
+        var webUrl = d.website || (d.third_parties && d.third_parties.website);
+        if (webUrl && typeof webUrl === 'string' && webUrl.indexOf('laut.fm/') === -1) {
+            $("#web-link").attr('href', webUrl).css('display', 'inline-block').show();
+        }
     }
 }
 
