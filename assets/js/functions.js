@@ -23,14 +23,14 @@ window.syncInProgress = false;
 window._lastHistoryHash = "";
 window._isFirstLoad = true;
 
-// 🔑 CONFIGURACIÓN OPTIMIZADA ANTI-BLOQUEOS
+// 🔑 CONFIGURACIÓN OPTIMIZADA (Estable y sin errores de CORS)
 var COVER_CONFIG = {
     DEBUG: false,              
     MAX_CONCURRENT: 2,        
-    TIMEOUT_MS: 4000,         
-    CACHE_TTL_HOURS: 48,       // Subido a 48h para reutilizar al máximo las imágenes guardadas y no saturar
+    TIMEOUT_MS: 5000,          // 5s para evitar cortes de red
+    CACHE_TTL_HOURS: 24,       
     LAST_FM_API_KEY: '',      
-    USE_DEEZER: true           // ¡ACTIVADO! Deezer salvará las peticiones masivas de tus 3 radios
+    USE_DEEZER: false          // Desactivado para priorizar iTunes que es 100% estable sin CORS
 };
 
 // ==========================================
@@ -79,24 +79,24 @@ function parseLautArtist(data) {
 function cleanStr(str) {
     if (!str) return '';
     return str.toLowerCase()
-        .normalize("NFD").replace(/[\u0300-\u036f]/g, "") 
-        .replace(/[^a-z0-9\s]/g, ' ')                     
-        .replace(/\s+/g, ' ').trim();                     
+        .replace(/á/g, 'a').replace(/é/g, 'e').replace(/í/g, 'i').replace(/ó/g, 'o').replace(/ú/g, 'u')
+        .replace(/ä/g, 'a').replace(/ë/g, 'e').replace(/ï/g, 'i').replace(/ö/g, 'o').replace(/ü/g, 'u')
+        .replace(/[^a-z0-9\s]/g, '') 
+        .replace(/\s+/g, ' ').trim(); 
 }
 
-// Escudo para interceptar basura transaccional (Jingles, promos, IDs de AzuraCast)
 function isTrashMetadata(artist, title) {
     var a = cleanStr(artist);
     var t = cleanStr(title);
     if (!a || !t || a === 'desconocido' || t === 'sin titulo') return true;
     if (t.indexOf('jingle') !== -1 || a.indexOf('jingle') !== -1) return true;
     if (t.indexOf('promo') !== -1 || a.indexOf('promo') !== -1) return true;
-    if (t.match(/^[0-9_\-\[\]\s]+$/)) return true; // Si el título son solo números y corchetes de AzuraCast
+    if (t.match(/^[0-9_\-\[\]\s]+$/)) return true; 
     return false;
 }
 
 // ==========================================
-// MOTOR MULTI-FUENTE (DEEZER PRIMERO)
+// MOTOR MULTI-FUENTE (ITUNES SEGURO)
 // ==========================================
 function fetchCoverArt(artist, title, callback) {
     if(isTrashMetadata(artist, title)) return callback(null);
@@ -114,7 +114,6 @@ function fetchCoverArt(artist, title, callback) {
 
 function _trySources(artist, title, finalCallback) {
     var sources = [
-        { name: 'Deezer', fn: COVER_CONFIG.USE_DEEZER ? _fetchDeezer : null },
         { name: 'iTunes', fn: _fetchItunes }
     ];
 
@@ -135,42 +134,15 @@ function _trySources(artist, title, finalCallback) {
     tryNext();
 }
 
-// Nueva API Principal: Deezer (Soporta tráfico masivo de tus 3 emisoras)
-function _fetchDeezer(artist, title, callback) {
-    var cleanArtist = (artist||'').replace(/\s*(feat|ft|featuring|with|&|x|,).*/i, '').trim();
-    var cleanTitle = (title||'').replace(/\s*[\(\[].*?[\)\]]\s*/g, '').trim();
-    
-    var q = encodeURIComponent('artist:"' + cleanArtist + '" track:"' + cleanTitle + '"');
-    var url = 'https://api.deezer.com/search?q=' + q + '&limit=3&output=jsonp';
-
-    $.ajax({
-        url: url,
-        dataType: 'jsonp',
-        timeout: COVER_CONFIG.TIMEOUT_MS,
-        success: function(data) {
-            if(data && data.data && data.data.length > 0) {
-                var track = data.data[0];
-                if(track.album && track.album.cover_xl) {
-                    var finalUrl = track.album.cover_xl;
-                    if (finalUrl.indexOf('http://') === 0) finalUrl = finalUrl.replace('http://', 'https://');
-                    return callback(finalUrl);
-                }
-            }
-            callback(null);
-        },
-        error: function() { callback(null); }
-    });
-}
-
 function _fetchItunes(artist, title, callback) {
-    var cleanArtist = (artist||'').replace(/\s*(feat|ft|featuring|with|&|x|,).*/i, '').trim();
+    var cleanArtist = (artist||'').replace(/\s*(feat|ft|featuring)\..*/i, '').trim();
     var cleanTitle = (title||'').replace(/\s*[\(\[].*?[\)\]]\s*/g, '').trim();
-    
     var q = encodeURIComponent(cleanArtist + ' ' + cleanTitle);
+    
     var ctrl = new AbortController();
     var timeout = setTimeout(function(){ ctrl.abort(); }, COVER_CONFIG.TIMEOUT_MS);
     
-    fetch('https://itunes.apple.com/search?term=' + q + '&entity=song&limit=4&media=music', { signal: ctrl.signal })
+    fetch('https://itunes.apple.com/search?term=' + q + '&entity=song&limit=15&media=music', { signal: ctrl.signal })
         .then(function(r){ return r.json(); })
         .then(function(data) {
             clearTimeout(timeout);
@@ -179,18 +151,33 @@ function _fetchItunes(artist, title, callback) {
             var sA = cleanStr(cleanArtist);
             var sT = cleanStr(cleanTitle);
             var bestMatch = null;
+            var compilationMatch = null;
+            var artistOnlyMatch = null;
             
             for(var i=0; i<data.results.length; i++) {
                 var tr = data.results[i];
-                if (!tr.artworkUrl100) continue;
+                if (!tr.artworkUrl100) continue; 
+                
+                var isCompilation = /greatest hits|best of|lo mejor|éxitos|recopilatorio|collection|essential|platinum|gold|singles|tribute|covers/i.test((tr.collectionName||''));
                 var itA = cleanStr(tr.artistName);
                 var itT = cleanStr(tr.trackName);
-                if (itA.indexOf(sA) !== -1 || sA.indexOf(itA) !== -1 || itT.indexOf(sT) !== -1 || sT.indexOf(itT) !== -1) {
-                    bestMatch = tr; break;
+                
+                var artistMatch = itA.indexOf(sA) !== -1 || sA.indexOf(itA) !== -1;
+                var titleMatch = itT.indexOf(sT) !== -1 || sT.indexOf(itT) !== -1;
+                
+                if (artistMatch && titleMatch) {
+                    if (!isCompilation) {
+                        bestMatch = tr; 
+                        break;
+                    } else {
+                        compilationMatch = tr; 
+                    }
+                } else if (artistMatch && !titleMatch && !isCompilation && !artistOnlyMatch) {
+                    artistOnlyMatch = tr; 
                 }
             }
             
-            var finalTrack = bestMatch || data.results[0];
+            var finalTrack = bestMatch || artistOnlyMatch || compilationMatch || data.results[0];
             if(finalTrack && finalTrack.artworkUrl100) {
                 var finalUrl = finalTrack.artworkUrl100.replace('100x100', '600x600');
                 if (finalUrl.indexOf('http://') === 0) finalUrl = finalUrl.replace('http://', 'https://');
@@ -227,7 +214,7 @@ function getLiveStatus(j) {
 }
 function setDisplayName(d) { if(d && d.display_name) $("#api_lfm_display_name").html(d.display_name); }
 
-// 🌐 ACTUALIZACIÓN DE INFORMACIÓN DE ESTACIÓN Y REDES SOCIALES DINÁMICAS
+// 🌐 COMPORTAMIENTO INTELIGENTE DE REDES SOCIALES
 function setStationInformation(d) { 
     if(!d) return; 
 
@@ -239,28 +226,29 @@ function setStationInformation(d) {
     }
     $("#station_displayname").html(d.display_name||''); 
 
-    // Lista de plataformas soportadas nativamente por Laut.fm
+    // Lista de plataformas que entrega Laut.fm de forma nativa
     var socialPlatforms = ['facebook', 'twitter', 'instagram', 'youtube', 'website'];
     
     socialPlatforms.forEach(function(platform) {
-        // Selector quirúrgico: busca IDs, clases directas o iconos de FontAwesome
-        var $el = $("#" + platform + ", ." + platform + ", .fa-" + platform + ", [class*='" + platform + "']");
+        // Enfoque seguro: Busca el enlace o elemento por id, clase, icono o atributos que tengan el nombre de la red
+        var $el = $("#" + platform + ", ." + platform + ", .fa-" + platform + ", [class*='" + platform + "'], [id*='" + platform + "']");
         
-        // Localizamos el enlace <a> que maneja la acción
+        // Localizamos de forma exacta la etiqueta de enlace <a> para no romper los bloques contenedores
         var $link = $el.is('a') ? $el : $el.closest('a').length ? $el.closest('a') : $el.find('a');
 
         if (d.third_parties && d.third_parties[platform] && d.third_parties[platform].url) {
             var url = d.third_parties[platform].url;
             
             if ($link.length) {
+                // Si la red existe en Laut.fm, le inyectamos la URL y forzamos su visibilidad
                 $link.attr('href', url).attr('target', '_blank').show();
-                $link.parent('li').show(); // Si está estructurado en listas, muestra el elemento completo
+                $link.parent('li, div').show(); // Muestra también el contenedor de la lista si lo hubiera
             }
         } else {
-            // Si la estación de radio activa no cuenta con esta red, se oculta quirúrgicamente de la pantalla
+            // Si la emisora no tiene esta red configurada, la removemos visualmente de forma limpia
             if ($link.length) {
                 $link.hide();
-                $link.parent('li').hide();
+                $link.parent('li, div').hide();
             }
         }
     });
@@ -281,7 +269,7 @@ function crawleLautApi(sn) {
     if(!sn) return; 
     $.getJSON("https://api.laut.fm/station/"+sn, function(d){ 
         setDisplayName(d); changeFavicon(d); createWebApp(d); document.title=(d.display_name||'Radio').toUpperCase()+" - PLAYER"; 
-        setStationInformation(d); 
+        setStationInformation(d); // Invocación global obligatoria para renderizar botones al cargar
     }).fail(function(){ console.warn('⚠️ Laut.fm API no responde'); }); 
 }
 function audiobtn(ap, st) { 
@@ -337,19 +325,16 @@ function syncPlayerData() {
                 _updateMediaSession(safeTitle, safeArtist, logo);
             }
 
-            // Si es contenido real (música) y no está en caché, buscamos en Deezer/iTunes
             if (!cached && !isTrashMetadata(safeArtist, safeTitle)) {
                 fetchCoverArt(safeArtist, safeTitle, function(url) {
                     if (url) {
                         updateCoverImages(url, safeTitle, safeArtist);
                         _updateMediaSession(safeTitle, safeArtist, url);
                     } else {
-                        // Fallback: si ninguna API tiene la foto, dejamos el logo de la radio
                         updateCoverImages(logo, safeTitle, safeArtist);
                     }
                 });
             } else if (isTrashMetadata(safeArtist, safeTitle)) {
-                // Si es un Jingle, forzamos directamente el logo de la radio sin saturar APIs
                 updateCoverImages(logo, safeTitle, safeArtist);
             }
             
