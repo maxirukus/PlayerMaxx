@@ -214,6 +214,130 @@
 </script>
 
     </script>
+    <script>
+    let station = $_GET('station');
+    let station_url = "https://api.laut.fm/station/" + station;
+    let song_url = "https://api.laut.fm/station/" + station + "/current_song";
+    let show_onair = $_GET('onair');
+    let onair_display = $_GET('position');
+    let width = $_GET('width');
+    let height;
+    let station_img_url;
+
+    $('#live').css('width', width);
+
+    if (show_onair == 'true') {
+        $('#live').removeClass('hidden');
+        if (onair_display == 'bottom') {
+            $('#live').removeClass('in').addClass('bottom')
+        }
+    }
+
+    $.getJSON(station_url, function (station) {
+        station_img_url = station.images.station;
+        getCover(song_url, station_img_url);
+        coverLoop(song_url, station_img_url);
+    });
+
+    color = $_GET('color') || '';
+
+    let badges = $_GET('badges')
+    station_info = $_GET('station_info') || true,
+        current_show = $_GET('current_show') || true,
+        next_show = $_GET('next_show') || true,
+        history = $_GET('history') || true,
+        autoplay = $_GET('autoplay') || false;
+    live = $_GET('position') || true;
+
+    (autoplay == 'true' || autoplay == 'false') ? autoplay = (autoplay == 'true') : autoplay = false;
+
+    !next_show && $('#next_show').hide();
+    !station_info && $(function () { $('#station').hide(); $('#last_songs').css("margin-top", "5rem") });
+    !history && $('#last_songs').hide();
+
+    if (!current_show && !next_show) {
+        $("#playlist_wrapper").addClass("d-none");
+        $("#station_info").removeClass("col-md-5").addClass("col-md-9");
+    }
+
+    let root = document.documentElement,
+        sender = station.toUpperCase(),
+        last_song_data_cache,
+        song_str;
+    !station && $("#api_lfm_current_song1").html("<b>No Station Name given</b>");
+
+    function cycle() {
+        setTimeout(function () {
+            history && load_last_song(station);
+            $('[data-toggle="popover"]').popover({ trigger: 'focus' });
+            getSong(station);
+            crawlePlaylist(station);
+            cycle();
+        }, 5000);
+    }
+
+    // 🌐 FUNCIÓN FORZADA DIRECTAMENTE EN EL HTML PARA SOLUCIONAR MEGADISCO
+    function setStationInformation(d) { 
+        if(!d) return; 
+        if(d.images) {
+            var logo = d.images.station_640x640||d.images.station_120x120;
+            if (logo.indexOf('http://') === 0) logo = logo.replace('http://', 'https://');
+            $("#station_logo, .station_logo").attr('src', logo); 
+        }
+        $("#station_displayname").html(d.display_name||''); 
+
+        var socialPlatforms = [
+            { id: 'facebook', selector: '#fb-link', icon: 'fab fa-facebook-f', class: 'link-fb' },
+            { id: 'twitter', selector: '#tw-link', icon: 'fa-brands fa-x-twitter fa-xl', class: 'link-tw' },
+            { id: 'instagram', selector: '#ig-link', icon: 'fab fa-instagram', class: 'link-ig' },
+            { id: 'youtube', selector: '#yt-link', icon: 'fab fa-youtube', class: 'link-yt' },
+            { id: 'website', selector: '#web-link', icon: 'fas fa-globe', class: 'link-web' }
+        ];
+        
+        var $container = $(".station_details_links");
+
+        socialPlatforms.forEach(function(platform) {
+            var key = platform.id;
+            var $link = $(platform.selector);
+            var url = null;
+
+            if (d.third_parties && d.third_parties[key] && d.third_parties[key].url) {
+                url = d.third_parties[key].url;
+            } else if (d[key] && typeof d[key] === 'string' && d[key].indexOf('http') === 0) {
+                url = d[key];
+            } else if (d.third_parties && d.third_parties[key] && typeof d.third_parties[key] === 'string') {
+                url = d.third_parties[key];
+            }
+
+            if (key === 'website' && url && url.indexOf('laut.fm/') !== -1) {
+                url = null; 
+            }
+
+            if (url) {
+                if ($link.length) {
+                    $link.attr('href', url).css('display', 'inline-block').show(); 
+                } else {
+                    if ($container.length) {
+                        var newButtonHtml = '<a class="social-link ' + platform.class + '" id="' + platform.selector.replace('#','') + '" href="' + url + '" target="_blank" rel="external nofollow noopener noreferrer"><i class="' + platform.icon + '"></i></a>';
+                        $container.append(newButtonHtml);
+                    }
+                }
+            } else {
+                if ($link.length) { $link.hide(); }
+            }
+        });
+    }
+
+    $(document).ready(function () {
+        audiobtn(autoplay, station);
+        history && load_last_songs_fully(station);
+        crawleLautApi(station);
+        getSong(station);
+        getWidth();
+        $("#api_lfm_current_song1").khanShatyr({ delay: 2000, pause: 300, max_kerning: -0.05 }).css('color', 'white');
+        cycle();
+    });
+</script>
 </body>
 
 </html>
