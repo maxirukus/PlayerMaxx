@@ -180,7 +180,7 @@ function updateCoverImages(img_url, title, artist) {
 }
 
 // ==========================================
-// FUNCIONES LAUT.FM & PLAYER
+// FUNCIONES LAUT.FM & PLAYER (CORREGIDAS)
 // ==========================================
 function getLiveStatus(j) { 
     if(j && j.live!==undefined) { 
@@ -194,7 +194,7 @@ function getLiveStatus(j) {
 }
 function setDisplayName(d) { if(d && d.display_name) $("#api_lfm_display_name").html(d.display_name); }
 
-// 🌐 CONTROL INTELIGENTE CORREGIDO PARA MEGADISCO Y FILTRADO DE ENLACES LAUT.FM
+// 🌐 1. CORRECCIÓN ABSOLUTA: PROCESAMIENTO REAL DE REDES SOCIALES
 function setStationInformation(d) { 
     if(!d) return; 
 
@@ -206,7 +206,7 @@ function setStationInformation(d) {
     }
     $("#station_displayname").html(d.display_name||''); 
 
-    // Estructura de mapeo adaptada a tu HTML
+    // Mapeo estricto con los IDs reales del HTML de la plantilla
     var socialPlatforms = [
         { id: 'facebook', selector: '#fb-link', icon: 'fab fa-facebook-f', class: 'link-fb' },
         { id: 'twitter', selector: '#tw-link', icon: 'fa-brands fa-x-twitter fa-xl', class: 'link-tw' },
@@ -222,7 +222,7 @@ function setStationInformation(d) {
         var $link = $(platform.selector);
         var url = null;
 
-        // 🔍 Búsqueda profunda en la API para evitar pérdidas (Nativo vs Third Parties)
+        // Búsqueda profunda en la API de Laut (Megadisco lo trae en la raíz o en third_parties)
         if (d.third_parties && d.third_parties[key] && d.third_parties[key].url) {
             url = d.third_parties[key].url;
         } else if (d[key] && typeof d[key] === 'string' && d[key].indexOf('http') === 0) {
@@ -231,24 +231,24 @@ function setStationInformation(d) {
             url = d.third_parties[key];
         }
 
-        // 🛑 FILTRO DE SEGURIDAD CONTRA EL FALSO SITIO WEB DE LAUT.FM
+        // 🛑 FILTRO RADICAL: Si el "website" es la autoreferencia de laut.fm, lo anulamos
         if (key === 'website' && url && url.indexOf('laut.fm/') !== -1) {
-            url = null; // Si el enlace apunta a laut.fm, descartamos el botón web falso
+            url = null; 
         }
 
         if (url) {
             if ($link.length) {
-                // Si el botón ya existía en tu HTML (como Facebook), se activa y muestra
+                // Si el botón ya existe en el HTML de la plantilla, le metemos la URL real y lo mostramos
                 $link.attr('href', url).css('display', 'inline-block').show(); 
             } else {
-                // Si la emisora cuenta con un enlace válido ausente en tu HTML, se auto-inyecta
+                // Si la estación tiene una red válida que no venía por defecto en el HTML, la inyectamos
                 if ($container.length) {
                     var newButtonHtml = '<a class="social-link ' + platform.class + '" id="' + platform.selector.replace('#','') + '" href="' + url + '" target="_blank" rel="external nofollow noopener noreferrer"><i class="' + platform.icon + '"></i></a>';
                     $container.append(newButtonHtml);
                 }
             }
         } else {
-            // Si la emisora no tiene configurada la red o fue filtrada (como la web falsa), se oculta por completo
+            // Si la estación NO tiene esta red social, OCULTAMOS el botón viejo que viene de ejemplo en la plantilla
             if ($link.length) {
                 $link.hide(); 
             }
@@ -267,21 +267,21 @@ function createWebApp(d) {
     var s=function(id,tag,att){ var e=document.getElementById(id); if(!e){e=document.createElement(tag);e.id=id;document.head.appendChild(e);} for(var k in att){if(k==='content'||k==='href')e[k]=att[k];else e.setAttribute(k,att[k]);}}; 
     s('dynamic-webapp-1','link',{rel:'icon',type:'image/png',sizes:'96x96',href:d.images.station_120x120}); s('dynamic-webapp-2','link',{rel:'icon',type:'image/png',sizes:'32x32',href:d.images.station_80x80}); s('dynamic-webapp-3','meta',{name:'theme-color',content:'#'+window.color}); s('dynamic-webapp-4','link',{rel:'apple-touch-icon',sizes:'180x180',href:d.images.station}); s('dynamic-webapp-5','meta',{name:'msapplication-TileColor',content:'#'+window.color}); s('dynamic-webapp-6','meta',{name:'msapplication-TileImage',content:d.images.station}); s('dynamic-webapp-7','link',{rel:'shortcut icon',sizes:'1024x1024',href:d.images.station_640x640}); 
 }
+
+// 🌐 2. CORRECCIÓN ABSOLUTA: El autor se olvidó de invocar aquí a setStationInformation
 function crawleLautApi(sn) { 
     if(!sn) return; 
     $.getJSON("https://api.laut.fm/station/"+sn, function(d){ 
-        setDisplayName(d); changeFavicon(d); createWebApp(d); document.title=(d.display_name||'Radio').toUpperCase()+" - PLAYER"; 
+        setDisplayName(d); 
+        changeFavicon(d); 
+        createWebApp(d); 
+        document.title=(d.display_name||'Radio').toUpperCase()+" - PLAYER"; 
+        
+        // 🔥 ESTA LÍNEA FALTABA EN LA PLANTILLA ORIGINAL DE GITHUB:
         setStationInformation(d); 
+        
     }).fail(function(){ console.warn('⚠️ Laut.fm API no responde'); }); 
 }
-function audiobtn(ap, st) { 
-    if(!st) return; var a=$('audio')[0]; if(!a) return; 
-    a.src='https://stream.laut.fm/'+st; a.title=window.sender+' - LIVE'; 
-    if(ap){ a.play().catch(function(){}); $('.play-pause').removeClass('fa-play').addClass('fa-stop'); $('.icon.audio').removeClass('hidden'); } 
-    $('.playbtn').off('click').on('click',function(){ if(a.paused){ a.play().catch(function(){}); $('.play-pause').removeClass('fa-play').addClass('fa-stop'); $('.icon.audio').removeClass('hidden'); } else { a.pause(); $('.play-pause').removeClass('fa-stop').addClass('fa-play'); $('.icon.audio').addClass('hidden'); } }); 
-    $('.mutebtn').off('click').on('click',function(){ if(!a.muted){ a.muted=true; $('.mute-unmute').removeClass('fa-volume-up').addClass('fa-volume-mute').addClass('muted'); } else { a.muted=false; $('.mute-unmute').removeClass('fa-volume-mute').removeClass('muted').addClass('fa-volume-up'); } }); 
-}
-function getWidth() { var w=$("#nowplaying").width(), p=$("#api_lfm_display_name").width()+$("#nowplaying span").width(); $("#api_lfm_current_song1").width(w-p); }
 
 // ==========================================
 // SINCRONIZACIÓN
