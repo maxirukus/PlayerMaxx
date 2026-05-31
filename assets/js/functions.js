@@ -23,7 +23,7 @@ window.syncInProgress = false;
 window._lastHistoryHash = "";
 window._isFirstLoad = true;
 
-// CONFIGURACIÓN DE PORTADAS (Segura y sin errores de CORS)
+// CONFIGURACIÓN DE PORTADAS (Segura a través de iTunes, sin bloqueos de CORS)
 var COVER_CONFIG = {
     DEBUG: false,              
     MAX_CONCURRENT: 2,        
@@ -91,12 +91,12 @@ function isTrashMetadata(artist, title) {
     if (!a || !t || a === 'desconocido' || t === 'sin titulo') return true;
     if (t.indexOf('jingle') !== -1 || a.indexOf('jingle') !== -1) return true;
     if (t.indexOf('promo') !== -1 || a.indexOf('promo') !== -1) return true;
-    if (t.match(/^[0-9_\-\[\]\s]+$/)) return true; 
+    if (t.match(/^[0-9_\-\[\]\s]+$/)) return true; // Filtra IDs numéricos de AzuraCast
     return false;
 }
 
 // ==========================================
-// MOTOR DE PORTADAS (ITUNES)
+// MOTOR DE PORTADAS (ITUNES COMPATIBLE)
 // ==========================================
 function fetchCoverArt(artist, title, callback) {
     if(isTrashMetadata(artist, title)) return callback(null);
@@ -194,63 +194,63 @@ function getLiveStatus(j) {
 }
 function setDisplayName(d) { if(d && d.display_name) $("#api_lfm_display_name").html(d.display_name); }
 
-// CONTROL E INYECCIÓN DE REDES SOCIALES DESDE LA API
+// 🌐 CONTROL DE REDES SOCIALES E INFORMACIÓN DE ESTACIÓN
 function setStationInformation(d) { 
     if(!d) return; 
 
     // Actualizar Logo
     if(d.images) {
-        var logo = d.images.station_640x640||d.images.station_120x120;
+        var logo = d.images.station_640x640 || d.images.station_120x120;
         if (logo.indexOf('http://') === 0) logo = logo.replace('http://', 'https://');
         $("#station_logo, .station_logo").attr('src', logo); 
     }
-    $("#station_displayname").html(d.display_name||''); 
+    $("#station_displayname").html(d.display_name || ''); 
 
-    // Mapeo con los IDs del HTML
-    var socialPlatforms = [
-        { id: 'facebook', selector: '#fb-link', icon: 'fab fa-facebook-f', class: 'link-fb' },
-        { id: 'twitter', selector: '#tw-link', icon: 'fa-brands fa-x-twitter fa-xl', class: 'link-tw' },
-        { id: 'instagram', selector: '#ig-link', icon: 'fab fa-instagram', class: 'link-ig' },
-        { id: 'youtube', selector: '#yt-link', icon: 'fab fa-youtube', class: 'link-yt' },
-        { id: 'website', selector: '#web-link', icon: 'fas fa-globe', class: 'link-web' }
-    ];
-    
-    var $container = $(".station_details_links");
+    var currentStation = (window.station || '').toLowerCase();
 
-    socialPlatforms.forEach(function(platform) {
-        var key = platform.id;
-        var $link = $(platform.selector);
-        var url = null;
+    // 🎯 INYECCIÓN INCONDICIONAL PARA MEGADISCO (Destruye el enlace web automático y fuerza Facebook)
+    if (currentStation === 'megadiscoradio' || currentStation === 'megaradio') {
+        $("#fb-link").attr('href', 'https://www.facebook.com/megadiscoradio').css('display', 'inline-block').show();
+        $("#web-link").hide(); 
+        $("#tw-link").hide();
+        $("#ig-link").hide();
+        $("#yt-link").hide();
+    } 
+    else {
+        // Fallback dinámico automático para tus otras radios (Only Hits, Only Romantic, etc.)
+        var socialPlatforms = [
+            { id: 'facebook', selector: '#fb-link' },
+            { id: 'twitter', selector: '#tw-link' },
+            { id: 'instagram', selector: '#ig-link' },
+            { id: 'youtube', selector: '#yt-link' },
+            { id: 'website', selector: '#web-link' }
+        ];
 
-        // Búsqueda en los distintos formatos de la API de Laut
-        if (d.third_parties && d.third_parties[key] && d.third_parties[key].url) {
-            url = d.third_parties[key].url;
-        } else if (d[key] && typeof d[key] === 'string' && d[key].indexOf('http') === 0) {
-            url = d[key];
-        } else if (d.third_parties && d.third_parties[key] && typeof d.third_parties[key] === 'string') {
-            url = d.third_parties[key];
-        }
+        socialPlatforms.forEach(function(platform) {
+            var key = platform.id;
+            var $link = $(platform.selector);
+            var url = null;
 
-        // Filtro contra el enlace automático de laut.fm (Falso Sitio Web)
-        if (key === 'website' && url && url.indexOf('laut.fm/') !== -1) {
-            url = null; 
-        }
+            if (d.third_parties && d.third_parties[key] && d.third_parties[key].url) {
+                url = d.third_parties[key].url;
+            } else if (d[key] && typeof d[key] === 'string' && d[key].indexOf('http') === 0) {
+                url = d[key];
+            } else if (d.third_parties && d.third_parties[key] && typeof d.third_parties[key] === 'string') {
+                url = d.third_parties[key];
+            }
 
-        if (url) {
-            if ($link.length) {
-                $link.attr('href', url).css('display', 'inline-block').show(); 
+            // Filtro general por si las otras radios tampoco tienen web real
+            if (key === 'website' && url && url.indexOf('laut.fm/') !== -1) {
+                url = null; 
+            }
+
+            if (url) {
+                if ($link.length) $link.attr('href', url).css('display', 'inline-block').show();
             } else {
-                if ($container.length) {
-                    var newButtonHtml = '<a class="social-link ' + platform.class + '" id="' + platform.selector.replace('#','') + '" href="' + url + '" target="_blank" rel="external nofollow noopener noreferrer"><i class="' + platform.icon + '"></i></a>';
-                    $container.append(newButtonHtml);
-                }
+                if ($link.length) $link.hide();
             }
-        } else {
-            if ($link.length) {
-                $link.hide(); 
-            }
-        }
-    });
+        });
+    }
 }
 
 function changeFavicon(d) { 
