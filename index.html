@@ -214,7 +214,7 @@
 </script>
 
     </script>
-    <script>
+<script>
     let station = $_GET('station');
     let station_url = "https://api.laut.fm/station/" + station;
     let song_url = "https://api.laut.fm/station/" + station + "/current_song";
@@ -233,10 +233,63 @@
         }
     }
 
-    $.getJSON(station_url, function (station) {
-        station_img_url = station.images.station;
+    // ⚡ AQUÍ ESTÁ EL TRUCO: El flujo real donde la plantilla lee los datos de Laut.fm
+    $.getJSON(station_url, function (station_data) {
+        station_img_url = station_data.images.station;
         getCover(song_url, station_img_url);
         coverLoop(song_url, station_img_url);
+
+        // Inyectamos el nombre real de la estación en el HTML
+        $("#station_displayname").html(station_data.display_name || ''); 
+
+        // Tratamiento e inyección de redes sociales en tiempo real
+        var socialPlatforms = [
+            { id: 'facebook', selector: '#fb-link', icon: 'fab fa-facebook-f', class: 'link-fb' },
+            { id: 'twitter', selector: '#tw-link', icon: 'fa-brands fa-x-twitter fa-xl', class: 'link-tw' },
+            { id: 'instagram', selector: '#ig-link', icon: 'fab fa-instagram', class: 'link-ig' },
+            { id: 'youtube', selector: '#yt-link', icon: 'fab fa-youtube', class: 'link-yt' },
+            { id: 'website', selector: '#web-link', icon: 'fas fa-globe', class: 'link-web' }
+        ];
+        
+        var $container = $(".station_details_links");
+
+        socialPlatforms.forEach(function(platform) {
+            var key = platform.id;
+            var $link = $(platform.selector);
+            var url = null;
+
+            // Búsqueda exhaustiva en la respuesta de la API (tanto en la raíz como en third_parties)
+            if (station_data.third_parties && station_data.third_parties[key] && station_data.third_parties[key].url) {
+                url = station_data.third_parties[key].url;
+            } else if (station_data[key] && typeof station_data[key] === 'string' && station_data[key].indexOf('http') === 0) {
+                url = station_data[key];
+            } else if (station_data.third_parties && station_data.third_parties[key] && typeof station_data.third_parties[key] === 'string') {
+                url = station_data.third_parties[key];
+            }
+
+            // Filtro radical contra la web falsa automática de Laut.fm
+            if (key === 'website' && url && url.indexOf('laut.fm/') !== -1) {
+                url = null; 
+            }
+
+            if (url) {
+                if ($link.length) {
+                    // Si el botón ya existe en tu HTML (como #fb-link), le ponemos su URL correcta y lo mostramos
+                    $link.attr('href', url).css('display', 'inline-block').show(); 
+                } else {
+                    // Si la radio tiene YouTube o Web real y no están en tu HTML, se añaden dinámicamente
+                    if ($container.length) {
+                        var newButtonHtml = '<a class="social-link ' + platform.class + '" id="' + platform.selector.replace('#','') + '" href="' + url + '" target="_blank" rel="external nofollow noopener noreferrer"><i class="' + platform.icon + '"></i></a>';
+                        $container.append(newButtonHtml);
+                    }
+                }
+            } else {
+                // Si la emisora no tiene esa red (o es la web de laut.fm), se oculta el botón del HTML para que no estorbe
+                if ($link.length) {
+                    $link.hide(); 
+                }
+            }
+        });
     });
 
     color = $_GET('color') || '';
@@ -274,58 +327,6 @@
             crawlePlaylist(station);
             cycle();
         }, 5000);
-    }
-
-    // 🌐 FUNCIÓN FORZADA DIRECTAMENTE EN EL HTML PARA SOLUCIONAR MEGADISCO
-    function setStationInformation(d) { 
-        if(!d) return; 
-        if(d.images) {
-            var logo = d.images.station_640x640||d.images.station_120x120;
-            if (logo.indexOf('http://') === 0) logo = logo.replace('http://', 'https://');
-            $("#station_logo, .station_logo").attr('src', logo); 
-        }
-        $("#station_displayname").html(d.display_name||''); 
-
-        var socialPlatforms = [
-            { id: 'facebook', selector: '#fb-link', icon: 'fab fa-facebook-f', class: 'link-fb' },
-            { id: 'twitter', selector: '#tw-link', icon: 'fa-brands fa-x-twitter fa-xl', class: 'link-tw' },
-            { id: 'instagram', selector: '#ig-link', icon: 'fab fa-instagram', class: 'link-ig' },
-            { id: 'youtube', selector: '#yt-link', icon: 'fab fa-youtube', class: 'link-yt' },
-            { id: 'website', selector: '#web-link', icon: 'fas fa-globe', class: 'link-web' }
-        ];
-        
-        var $container = $(".station_details_links");
-
-        socialPlatforms.forEach(function(platform) {
-            var key = platform.id;
-            var $link = $(platform.selector);
-            var url = null;
-
-            if (d.third_parties && d.third_parties[key] && d.third_parties[key].url) {
-                url = d.third_parties[key].url;
-            } else if (d[key] && typeof d[key] === 'string' && d[key].indexOf('http') === 0) {
-                url = d[key];
-            } else if (d.third_parties && d.third_parties[key] && typeof d.third_parties[key] === 'string') {
-                url = d.third_parties[key];
-            }
-
-            if (key === 'website' && url && url.indexOf('laut.fm/') !== -1) {
-                url = null; 
-            }
-
-            if (url) {
-                if ($link.length) {
-                    $link.attr('href', url).css('display', 'inline-block').show(); 
-                } else {
-                    if ($container.length) {
-                        var newButtonHtml = '<a class="social-link ' + platform.class + '" id="' + platform.selector.replace('#','') + '" href="' + url + '" target="_blank" rel="external nofollow noopener noreferrer"><i class="' + platform.icon + '"></i></a>';
-                        $container.append(newButtonHtml);
-                    }
-                }
-            } else {
-                if ($link.length) { $link.hide(); }
-            }
-        });
     }
 
     $(document).ready(function () {
