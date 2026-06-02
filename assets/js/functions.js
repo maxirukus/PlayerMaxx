@@ -386,12 +386,33 @@ function replaceInPopover(DOM, data) { if(!DOM||!DOM.length) return; DOM.find('[
 window.crawlePlaylist = function(sn) {};
 
 // ==========================================
-// INICIALIZACIÓN
+// INICIALIZACIÓN Y CAPTURA DE CLICS EN CALIENTE
 // ==========================================
 $(function() {
     if (!window.station) return;
     getWidth();
     
+    // 🎯 CONTROL DE CLIC FORZADO (Evita herencias del HTML o fallos de sincronización)
+    $(document).on('click', "a[id*='fb'], a[id*='facebook'], a[class*='fb'], a[class*='facebook']", function(e) {
+        var currentStation = (window.station || '').toLowerCase().replace(/-/g, '').trim();
+        var destinoFB = "";
+
+        if (currentStation.indexOf('megadisco') !== -1 || currentStation.indexOf('megaradio') !== -1) {
+            destinoFB = "https://www.facebook.com/megadiscoradio";
+        } 
+        else if (currentStation.indexOf('onlyhits') !== -1) {
+            destinoFB = "https://www.facebook.com/onlyhitsradio";
+        } 
+        else if (currentStation.indexOf('romantic') !== -1) {
+            destinoFB = "https://www.facebook.com/onlyromanticradio";
+        }
+
+        if (destinoFB !== "") {
+            // Inyectamos el enlace real justo antes de que el navegador procese el clic
+            $(this).attr('href', destinoFB);
+        }
+    });
+
     document.addEventListener('visibilitychange', function() {
         if (!document.hidden && window.station) {
             syncPlayerData();
