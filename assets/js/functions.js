@@ -1,5 +1,31 @@
 // ==========================================
-// CONFIGURACIÓN & ESTADO GLOBAL (Encapsulado)
+// 1. VARIABLES GLOBALES (Compatibilidad hacia atrás)
+// ==========================================
+var $_GET = function(param) {
+    var vars = {};
+    window.location.href.replace(location.hash, '').replace(
+        /[?&]+([^=&]+)=?([^&]*)?/gi,
+        function (m, key, value) { vars[key] = value !== undefined ? value : ''; }
+    );
+    return param ? (vars[param] || null) : vars;
+};
+
+// Inicialización segura de variables globales
+window.station = window.station || $_GET('station') || '';
+window.color = window.color || '333';
+window.cover = (typeof window.cover !== 'undefined') ? window.cover : true;
+window.badges = (typeof window.badges !== 'undefined') ? window.badges : true;
+window.sender = window.sender || 'Laut.fm';
+window.live = window.live || null;
+window.song_str = window.song_str || '';
+window.last_song_data_cache = window.last_song_data_cache || [];
+window.currentTrackStr = "";
+window.syncInProgress = false;
+window._lastHistoryHash = "";
+window._isFirstLoad = true;
+
+// ==========================================
+// 2. MOTOR PRINCIPAL (Encapsulado y Modernizado)
 // ==========================================
 const RadioPlayer = {
     config: {
@@ -7,29 +33,15 @@ const RadioPlayer = {
         MAX_CONCURRENT: 2,
         TIMEOUT_MS: 5000,
         CACHE_TTL_HOURS: 24,
-        LAST_FM_API_KEY: '', // ⚠️ Recuerda añadir tu clave aquí
+        LAST_FM_API_KEY: '3d38e0d02a5a76c1d4465dbc78757ffa', // ⚠️ Recuerda añadir tu clave aquí
         USE_DEEZER: false
-    },
-    state: {
-        station: window.station || new URLSearchParams(window.location.search).get('station') || '',
-        color: window.color || '333',
-        cover: window.cover !== undefined ? window.cover : true,
-        badges: window.badges !== undefined ? window.badges : true,
-        sender: window.sender || 'Laut.fm',
-        live: window.live || null,
-        currentTrackStr: "",
-        syncInProgress: false,
-        lastHistoryHash: "",
-        isFirstLoad: true
     },
     cachePrefix: 'lfm_cover_',
     
-    // ==========================================
-    // UTILIDADES
-    // ==========================================
+    // --- UTILIDADES ---
     cleanStr(str) {
         if (!str) return '';
-        // Normalización moderna para eliminar acentos y diéresis de forma nativa
+        // Normalización moderna nativa para eliminar acentos y diéresis
         return str.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
             .toLowerCase()
             .replace(/[^a-z0-9\s]/g, '')
@@ -43,12 +55,10 @@ const RadioPlayer = {
         return String(data).trim();
     },
 
-    // ==========================================
-    // CACHÉ & COLA DE PETICIONES
-    // ==========================================
+    // --- CACHÉ & COLA ---
     CoverCache: {
         get(a, t) {
-            if (!RadioPlayer.state.cover) return null;
+            if (!window.cover) return null;
             const key = `${RadioPlayer.cachePrefix}${(a + '||' + t).toLowerCase().replace(/[^a-z0-9]/g, '_')}`;
             try {
                 const d = JSON.parse(localStorage.getItem(key));
@@ -57,13 +67,12 @@ const RadioPlayer = {
             } catch (e) { return null; }
         },
         set(a, t, u) {
-            if (!RadioPlayer.state.cover || !u) return;
+            if (!window.cover || !u) return;
             const key = `${RadioPlayer.cachePrefix}${(a + '||' + t).toLowerCase().replace(/[^a-z0-9]/g, '_')}`;
             try {
                 localStorage.setItem(key, JSON.stringify({ url: u, ts: Date.now() }));
             } catch (e) {
                 if (e.name === 'QuotaExceededError') {
-                    // Limpieza agresiva pero segura: eliminar todo el caché de portadas si está lleno
                     Object.keys(localStorage).forEach(k => {
                         if (k.startsWith(RadioPlayer.cachePrefix)) localStorage.removeItem(k);
                     });
@@ -110,9 +119,7 @@ const RadioPlayer = {
         };
     })(),
 
-    // ==========================================
-    // MOTOR DE PORTADAS (ASYNC/AWAIT)
-    // ==========================================
+    // --- MOTOR DE PORTADAS ---
     async fetchCoverArt(artist, title, callback) {
         if (!artist || !title) return callback(null);
         const cached = this.CoverCache.get(artist, title);
@@ -216,9 +223,7 @@ const RadioPlayer = {
         }
     },
 
-    // ==========================================
-    // ACTUALIZACIÓN DEL DOM
-    // ==========================================
+    // --- ACTUALIZACIÓN DEL DOM ---
     updateCoverImages(img_url, title, artist) {
         if (!img_url) return;
         const $covers = $("#cover-background, #cover");
@@ -232,7 +237,7 @@ const RadioPlayer = {
                 height: 320 
             });
         };
-        img.src = img_url; // Inicia la carga
+        img.src = img_url;
     },
 
     updateMediaSession(t, a, u) {
@@ -243,20 +248,18 @@ const RadioPlayer = {
                     artist: a,
                     artwork: [{ src: u || '', sizes: "600x600", type: "image/jpeg" }]
                 });
-            } catch (e) { /* Ignorar errores de MediaSession */ }
+            } catch (e) { /* Ignorar */ }
         }
     },
 
-    // ==========================================
-    // LÓGICA LAUT.FM & PLAYER
-    // ==========================================
+    // --- LÓGICA LAUT.FM ---
     syncPlayerData() {
-        if (this.state.syncInProgress || !this.state.station) return;
+        if (window.syncInProgress || !window.station) return;
         
-        this.state.syncInProgress = true;
+        window.syncInProgress = true;
         if (this.config.DEBUG) console.log("🔄 Sincronizando...");
 
-        fetch(`https://api.laut.fm/station/${this.state.station}/current_song`, { cache: 'no-store' })
+        fetch(`https://api.laut.fm/station/${window.station}/current_song`, { cache: 'no-store' })
             .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
             .then(cur => {
                 const artistName = this.parseLautArtist(cur.artist);
@@ -265,14 +268,14 @@ const RadioPlayer = {
 
                 this.getLiveStatus(cur);
 
-                if (this.state.currentTrackStr === newStr) {
+                if (window.currentTrackStr === newStr) {
                     if (this.config.DEBUG) console.log("📡 Sin cambios");
                     return;
                 }
 
                 if (this.config.DEBUG) console.log("🎵 Nuevo track:", newStr);
-                this.state.currentTrackStr = newStr;
-                window.song_str = newStr; // Compatibilidad hacia atrás
+                window.currentTrackStr = newStr;
+                window.song_str = newStr;
 
                 const safeArtist = artistName || 'Desconocido';
                 const safeTitle = titleName || 'Sin título';
@@ -285,9 +288,9 @@ const RadioPlayer = {
                     this.updateCoverImages(cached, safeTitle, safeArtist);
                     this.updateMediaSession(safeTitle, safeArtist, cached);
                 } else {
-                    if (this.state.isFirstLoad) {
+                    if (window._isFirstLoad) {
                         this.updateCoverImages(logo, safeTitle, safeArtist);
-                        this.state.isFirstLoad = false;
+                        window._isFirstLoad = false;
                     }
                     this.updateMediaSession(safeTitle, safeArtist, logo);
                 }
@@ -303,16 +306,16 @@ const RadioPlayer = {
                     });
                 }
                 
-                if (typeof window.load_last_song === 'function') window.load_last_song(this.state.station);
+                if (typeof window.load_last_song === 'function') window.load_last_song(window.station);
             })
             .catch(e => console.error("❌ Error sync:", e.message))
-            .finally(() => { this.state.syncInProgress = false; });
+            .finally(() => { window.syncInProgress = false; });
     },
 
     getLiveStatus(j) {
         if (j && j.live !== undefined) {
             const s = j.live.toString();
-            if (this.state.live !== s) {
+            if (window.live !== s) {
                 const $icon = $('#live p i');
                 const $text = $('#live p span');
                 if (j.live) {
@@ -322,12 +325,12 @@ const RadioPlayer = {
                     $icon.removeClass('blink-2').addClass('notLive');
                     $text.html('Off Live');
                 }
-                this.state.live = s;
+                window.live = s;
             }
         }
     },
 
-    fetchLautApi(sn) { // Corregido: crawle -> fetch
+    fetchLautApi(sn) {
         if (!sn) return;
         $.getJSON(`https://api.laut.fm/station/${sn}`, (d) => {
             if (d?.display_name) $("#api_lfm_display_name").html(d.display_name);
@@ -335,13 +338,12 @@ const RadioPlayer = {
                 $("#station_logo").attr('src', d.images.station_640x640 || d.images.station_120x120);
                 $("#station_displayname").html(d.display_name || '');
                 
-                // Actualización segura de redes sociales
                 const tp = d.third_parties || {};
                 $("#fb-link").attr('href', tp.facebook?.page || '#').toggle(!!tp.facebook?.page);
                 $("#tw-link").attr('href', tp.twitter?.name ? `https://twitter.com/${tp.twitter.name}` : '#').toggle(!!tp.twitter?.name);
                 $("#ig-link").attr('href', tp.instagram?.name ? `https://instagram.com/${tp.instagram.name}` : '#').toggle(!!tp.instagram?.name);
 
-                this.changeFavicon(d.images.station);
+                this.changeFavicon(d);
                 this.createWebApp(d);
                 document.title = (d.display_name || 'Radio').toUpperCase() + " - PLAYER";
                 
@@ -355,8 +357,8 @@ const RadioPlayer = {
         $("#station_logo").attr('src', d.images.station_640x640 || d.images.station_120x120);
     },
 
-    changeFavicon(stationImg) {
-        if (!stationImg) return;
+    changeFavicon(d) {
+        if (!d || !d.images || !d.images.station) return;
         const head = document.head || document.getElementsByTagName('head')[0];
         let link = document.getElementById('dynamic-favicon');
         if (!link) {
@@ -365,11 +367,11 @@ const RadioPlayer = {
             link.rel = 'shortcut icon';
             head.appendChild(link);
         }
-        link.href = stationImg;
+        link.href = d.images.station;
     },
 
     createWebApp(d) {
-        if (!d?.images) return;
+        if (!d || !d.images) return;
         const setMeta = (id, tag, att) => {
             let e = document.getElementById(id);
             if (!e) { e = document.createElement(tag); e.id = id; document.head.appendChild(e); }
@@ -381,20 +383,22 @@ const RadioPlayer = {
 
         setMeta('dynamic-webapp-1', 'link', { rel: 'icon', type: 'image/png', sizes: '96x96', href: d.images.station_120x120 });
         setMeta('dynamic-webapp-2', 'link', { rel: 'icon', type: 'image/png', sizes: '32x32', href: d.images.station_80x80 });
-        setMeta('dynamic-webapp-3', 'meta', { name: 'theme-color', content: '#' + this.state.color });
+        setMeta('dynamic-webapp-3', 'meta', { name: 'theme-color', content: '#' + (window.color || '333') });
         setMeta('dynamic-webapp-4', 'link', { rel: 'apple-touch-icon', sizes: '180x180', href: d.images.station });
-        setMeta('dynamic-webapp-5', 'meta', { name: 'msapplication-TileColor', content: '#' + this.state.color });
+        setMeta('dynamic-webapp-5', 'meta', { name: 'msapplication-TileColor', content: '#' + (window.color || '333') });
         setMeta('dynamic-webapp-6', 'meta', { name: 'msapplication-TileImage', content: d.images.station });
         setMeta('dynamic-webapp-7', 'link', { rel: 'shortcut icon', sizes: '1024x1024', href: d.images.station_640x640 });
     },
 
-    setupAudioControls(st) {
+    setupAudioControls(ap, st) {
+        // Compatibilidad: si se pasa 1 argumento, asumir que es 'st'
+        if (arguments.length === 1) { st = ap; ap = false; }
         if (!st) return;
         const audio = $('audio')[0];
         if (!audio) return;
         
         audio.src = `https://stream.laut.fm/${st}`;
-        audio.title = `${this.state.sender} - LIVE`;
+        audio.title = `${window.sender || 'Laut.fm'} - LIVE`;
 
         const togglePlay = () => {
             if (audio.paused) {
@@ -418,31 +422,31 @@ const RadioPlayer = {
             }
         };
 
-        // Usar delegación de eventos o asegurar que solo se vincule una vez
         $('.playbtn').off('click').on('click', togglePlay);
         $('.mutebtn').off('click').on('click', toggleMute);
-        
-        // Intentar reproducción automática si se solicita
-        // (Nota: los navegadores modernos bloquean autoplay sin interacción del usuario)
+
+        if (ap) {
+            audio.play().catch(() => {});
+            $('.play-pause').removeClass('fa-play').addClass('fa-stop');
+            $('.icon.audio').removeClass('hidden');
+        }
     },
 
-    // ==========================================
-    // HISTORIAL
-    // ==========================================
+    // --- HISTORIAL ---
     loadLastSong(sn) {
         if (!sn) return;
         fetch(`https://api.laut.fm/station/${sn}/last_songs`)
             .then(r => r.json())
             .then(d => {
                 const h = JSON.stringify(d.slice(0, 2));
-                if (h === this.state.lastHistoryHash) return;
-                this.state.lastHistoryHash = h;
+                if (h === window._lastHistoryHash) return;
+                window._lastHistoryHash = h;
                 
-                d.shift(); // Eliminar la canción actual (ya mostrada)
+                d.shift();
                 if (!d[0]) return;
 
                 $("#song_row div.col-md-4:last-child").remove();
-                if (!this.state.cover) {
+                if (!window.cover) {
                     $("#song_row").children().each(function() {
                         const $nr = $(".track_nr", this);
                         $nr.text(parseInt($nr.text(), 10) + 1);
@@ -453,14 +457,14 @@ const RadioPlayer = {
                 const logo = $("#station_logo").attr('src');
                 const art = this.parseLautArtist(s.artist);
                 const tit = s.title || '';
-                const c = this.state.cover ? this.CoverCache.get(art, tit) : null;
-                const img = (this.state.cover && c) ? c : (this.state.cover ? logo : false);
+                const c = window.cover ? this.CoverCache.get(art, tit) : null;
+                const img = (window.cover && c) ? c : (window.cover ? logo : false);
 
                 this.prependTemplate("#song_row", 1, art, tit, s.type === "jingle", img);
                 const $new = $("#song_row > div:first-child");
                 const isUnknown = (!art || !tit || art === 'Desconocido' || tit === 'Sin título');
 
-                if (this.state.cover && !c && !isUnknown && art && tit) {
+                if (window.cover && !c && !isUnknown && art && tit) {
                     this.fetchCoverArt(art, tit, (url) => {
                         if (url && $new.length) $new.find('img').attr('src', url);
                     });
@@ -474,7 +478,7 @@ const RadioPlayer = {
         fetch(`https://api.laut.fm/station/${sn}/last_songs`)
             .then(r => r.json())
             .then(f => {
-                this.state.lastHistoryHash = JSON.stringify(f.slice(0, 2));
+                window._lastHistoryHash = JSON.stringify(f.slice(0, 2));
                 f.shift();
                 const logo = $("#station_logo").attr("src");
                 $("#song_row").empty();
@@ -482,14 +486,14 @@ const RadioPlayer = {
                 f.forEach((s, i) => {
                     const art = this.parseLautArtist(s.artist);
                     const tit = s.title || '';
-                    const c = this.state.cover ? this.CoverCache.get(art, tit) : null;
-                    const img = (this.state.cover && c) ? c : (this.state.cover ? logo : false);
+                    const c = window.cover ? this.CoverCache.get(art, tit) : null;
+                    const img = (window.cover && c) ? c : (window.cover ? logo : false);
 
                     this.appendTemplate("#song_row", i + 2, art, tit, s.type === "jingle", img);
                     const $new = $("#song_row > div:last-child");
                     const isUnknown = (!art || !tit || art === 'Desconocido' || tit === 'Sin título');
 
-                    if (this.state.cover && !c && !isUnknown && art && tit) {
+                    if (window.cover && !c && !isUnknown && art && tit) {
                         setTimeout(() => {
                             this.fetchCoverArt(art, tit, (url) => {
                                 if (url && $new?.length) {
@@ -503,9 +507,7 @@ const RadioPlayer = {
             .catch(e => console.debug("Full history error:", e));
     },
 
-    // ==========================================
-    // TEMPLATES (Más seguro con Regex global)
-    // ==========================================
+    // --- TEMPLATES ---
     appendTemplate(sel, nr, art, tit, jin, url) {
         this._renderTemplate(sel, 'append', nr, art, tit, jin, url);
     },
@@ -522,7 +524,7 @@ const RadioPlayer = {
         if (!$sel.length || !$template.length) return;
         
         let html = $template.html();
-        // Reemplazo seguro usando Regex global para evitar fallos si la variable aparece múltiples veces
+        // Reemplazo seguro con Regex global (reemplaza TODAS las ocurrencias)
         html = html.replace(/\{\{track_nr\}\}/g, nr)
                    .replace(/\{\{artist\}\}/g, art || '')
                    .replace(/\{\{title\}\}/g, tit || '');
@@ -537,47 +539,56 @@ const RadioPlayer = {
         DOM.find('[title*="{{artist}}"]').attr("title", data.artist || '');
         DOM.find('[data-content*="{{title}}"]').each(function() {
             let c = data.title || '';
-            if (RadioPlayer.state.badges) {
+            if (window.badges) {
                 c += `<br /><span class="badge badge-pill ${data.jingle ? 'badge-info">Jingle' : 'badge-danger">Musik'}</span>`;
             }
             $(this).attr("data-content", c);
         });
     },
 
-    // ==========================================
-    // INICIALIZACIÓN
-    // ==========================================
+    // --- INICIALIZACIÓN ---
     init() {
-        console.log("🚀 Player inicializado. Station:", this.state.station);
-        if (!this.state.station) {
+        console.log("🚀 Player inicializado. Station:", window.station);
+        if (!window.station) {
             console.warn("⚠️ Define window.station o usa ?station=tu_radio");
             return;
         }
 
-        this.setupAudioControls(this.state.station);
-        this.fetchLautApi(this.state.station);
-        this.syncPlayerData();
-
-        this._pollId = setInterval(() => this.syncPlayerData(), 8000);
-
-        document.addEventListener('visibilitychange', () => {
-            if (!document.hidden && this.state.station) {
-                console.log("👁️ Pestaña activa → sincronización inmediata");
-                this.syncPlayerData();
-                this.loadLastSongsFully(this.state.station);
-            }
-        });
-
-        $(window).on('resize', () => {
+        // ⚠️ CRÍTICO: Exponer funciones globales para compatibilidad 100% con tu HTML/otros scripts
+        window.load_last_song = this.loadLastSong.bind(this);
+        window.load_last_songs_fully = this.loadLastSongsFully.bind(this);
+        window.audiobtn = this.setupAudioControls.bind(this);
+        window.crawleLautApi = this.fetchLautApi.bind(this); // Alias por si se usa el nombre antiguo
+        window.appendTemplate = this.appendTemplate.bind(this);
+        window.prependTemplate = this.prependTemplate.bind(this);
+        window.replaceInPopover = this.replaceInPopover.bind(this);
+        window.getWidth = () => {
             const w = $("#nowplaying").width();
             const p = $("#api_lfm_display_name").width() + $("#nowplaying span").width();
             $("#api_lfm_current_song1").width(w - p);
-        }).on('beforeunload', () => {
-            if (this._pollId) clearInterval(this._pollId);
+        };
+
+        // Inicialización
+        this.setupAudioControls(false, window.station);
+        this.fetchLautApi(window.station);
+        this.syncPlayerData();
+
+        // Polling y Eventos
+        this._pollId = setInterval(() => this.syncPlayerData(), 8000);
+        window._pollId = this._pollId; // Compatibilidad
+
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden && window.station) {
+                console.log("👁️ Pestaña activa → sincronización inmediata");
+                this.syncPlayerData();
+                this.loadLastSongsFully(window.station);
+            }
         });
-        
-        // Exponer funciones al ámbito global solo si son necesarias para compatibilidad
-        window.load_last_song = this.loadLastSong.bind(this);
+
+        $(window).on('resize', window.getWidth)
+                 .on('beforeunload', () => {
+                     if (window._pollId) clearInterval(window._pollId);
+                 });
     }
 };
 
